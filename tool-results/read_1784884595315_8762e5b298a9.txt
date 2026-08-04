@@ -1,0 +1,952 @@
+     1→import type { PathWatcherEvent, WebContainer } from '@webcontainer/api';
+     2→import { getEncoding } from 'istextorbinary';
+     3→import { map, type MapStore } from 'nanostores';
+     4→import { Buffer } from 'node:buffer';
+     5→import { path } from '~/utils/path';
+     6→import { bufferWatchEvents } from '~/utils/buffer';
+     7→import { WORK_DIR } from '~/utils/constants';
+     8→import { computeFileModifications } from '~/utils/diff';
+     9→import { createScopedLogger } from '~/utils/logger';
+    10→import { unreachable } from '~/utils/unreachable';
+    11→import {
+    12→  addLockedFile,
+    13→  removeLockedFile,
+    14→  addLockedFolder,
+    15→  removeLockedFolder,
+    16→  getLockedItemsForChat,
+    17→  getLockedFilesForChat,
+    18→  getLockedFoldersForChat,
+    19→  isPathInLockedFolder,
+    20→  migrateLegacyLocks,
+    21→  clearCache,
+    22→} from '~/lib/persistence/lockedFiles';
+    23→import { getCurrentChatId } from '~/utils/fileLocks';
+    24→
+    25→const logger = createScopedLogger('FilesStore');
+    26→
+    27→const utf8TextDecoder = new TextDecoder('utf8', { fatal: true });
+    28→
+    29→export interface File {
+    30→  type: 'file';
+    31→  content: string;
+    32→  isBinary: boolean;
+    33→  isLocked?: boolean;
+    34→  lockedByFolder?: string; // Path of the folder that locked this file
+    35→}
+    36→
+    37→export interface Folder {
+    38→  type: 'folder';
+    39→  isLocked?: boolean;
+    40→  lockedByFolder?: string; // Path of the folder that locked this folder (for nested folders)
+    41→}
+    42→
+    43→type Dirent = File | Folder;
+    44→
+    45→export type FileMap = Record<string, Dirent | undefined>;
+    46→
+    47→export class FilesStore {
+    48→  #webcontainer: Promise<WebContainer>;
+    49→
+    50→  /**
+    51→   * Tracks the number of files without folders.
+    52→   */
+    53→  #size = 0;
+    54→
+    55→  /**
+    56→   * @note Keeps track all modified files with their original content since the last user message.
+    57→   * Needs to be reset when the user sends another message and all changes have to be submitted
+    58→   * for the model to be aware of the changes.
+    59→   */
+    60→  #modifiedFiles: Map<string, string> = import.meta.hot?.data.modifiedFiles ?? new Map();
+    61→
+    62→  /**
+    63→   * Keeps track of deleted files and folders to prevent them from reappearing on reload
+    64→   */
+    65→  #deletedPaths: Set<string> = import.meta.hot?.data.deletedPaths ?? new Set();
+    66→
+    67→  /**
+    68→   * Map of files that matches the state of WebContainer.
+    69→   */
+    70→  files: MapStore<FileMap> = import.meta.hot?.data.files ?? map({});
+    71→
+    72→  get filesCount() {
+    73→    return this.#size;
+    74→  }
+    75→
+    76→  constructor(webcontainerPromise: Promise<WebContainer>) {
+    77→    this.#webcontainer = webcontainerPromise;
+    78→
+    79→    // Load deleted paths from localStorage if available
+    80→    try {
+    81→      if (typeof localStorage !== 'undefined') {
+    82→        const deletedPathsJson = localStorage.getItem('bolt-deleted-paths');
+    83→
+    84→        if (deletedPathsJson) {
+    85→          const deletedPaths = JSON.parse(deletedPathsJson);
+    86→
+    87→          if (Array.isArray(deletedPaths)) {
+    88→            deletedPaths.forEach((path) => this.#deletedPaths.add(path));
+    89→          }
+    90→        }
+    91→      }
+    92→    } catch (error) {
+    93→      logger.error('Failed to load deleted paths from localStorage', error);
+    94→    }
+    95→
+    96→    // Load locked files from localStorage
+    97→    this.#loadLockedFiles();
+    98→
+    99→    if (import.meta.hot) {
+   100→      // Persist our state across hot reloads
+   101→      import.meta.hot.data.files = this.files;
+   102→      import.meta.hot.data.modifiedFiles = this.#modifiedFiles;
+   103→      import.meta.hot.data.deletedPaths = this.#deletedPaths;
+   104→    }
+   105→
+   106→    // Listen for URL changes to detect chat ID changes
+   107→    if (typeof window !== 'undefined') {
+   108→      let lastChatId = getCurrentChatId();
+   109→
+   110→      // Use MutationObserver to detect URL changes (for SPA navigation)
+   111→      const observer = new MutationObserver(() => {
+   112→        const currentChatId = getCurrentChatId();
+   113→
+   114→        if (currentChatId !== lastChatId) {
+   115→          logger.info(`Chat ID changed from ${lastChatId} to ${currentChatId}, reloading locks`);
+   116→          lastChatId = currentChatId;
+   117→          this.#loadLockedFiles(currentChatId);
+   118→        }
+   119→      });
+   120→
+   121→      observer.observe(document, { subtree: true, childList: true });
+   122→    }
+   123→
+   124→    this.#init();
+   125→  }
+   126→
+   127→  /**
+   128→   * Load locked files and folders from localStorage and update the file objects
+   129→   * @param chatId Optional chat ID to load locks for (defaults to current chat)
+   130→   */
+   131→  #loadLockedFiles(chatId?: string) {
+   132→    try {
+   133→      const currentChatId = chatId || getCurrentChatId();
+   134→      const startTime = performance.now();
+   135→
+   136→      // Migrate any legacy locks to the current chat
+   137→      migrateLegacyLocks(currentChatId);
+   138→
+   139→      // Get all locked items for this chat (uses optimized cache)
+   140→      const lockedItems = getLockedItemsForChat(currentChatId);
+   141→
+   142→      // Split into files and folders
+   143→      const lockedFiles = lockedItems.filter((item) => !item.isFolder);
+   144→      const lockedFolders = lockedItems.filter((item) => item.isFolder);
+   145→
+   146→      if (lockedItems.length === 0) {
+   147→        logger.info(`No locked items found for chat ID: ${currentChatId}`);
+   148→        return;
+   149→      }
+   150→
+   151→      logger.info(
+   152→        `Found ${lockedFiles.length} locked files and ${lockedFolders.length} locked folders for chat ID: ${currentChatId}`,
+   153→      );
+   154→
+   155→      const currentFiles = this.files.get();
+   156→      const updates: FileMap = {};
+   157→
+   158→      // Process file locks
+   159→      for (const lockedFile of lockedFiles) {
+   160→        const file = currentFiles[lockedFile.path];
+   161→
+   162→        if (file?.type === 'file') {
+   163→          updates[lockedFile.path] = {
+   164→            ...file,
+   165→            isLocked: true,
+   166→          };
+   167→        }
+   168→      }
+   169→
+   170→      // Process folder locks
+   171→      for (const lockedFolder of lockedFolders) {
+   172→        const folder = currentFiles[lockedFolder.path];
+   173→
+   174→        if (folder?.type === 'folder') {
+   175→          updates[lockedFolder.path] = {
+   176→            ...folder,
+   177→            isLocked: true,
+   178→          };
+   179→
+   180→          // Also mark all files within the folder as locked
+   181→          this.#applyLockToFolderContents(currentFiles, updates, lockedFolder.path);
+   182→        }
+   183→      }
+   184→
+   185→      if (Object.keys(updates).length > 0) {
+   186→        this.files.set({ ...currentFiles, ...updates });
+   187→      }
+   188→
+   189→      const endTime = performance.now();
+   190→      logger.info(`Loaded locked items in ${Math.round(endTime - startTime)}ms`);
+   191→    } catch (error) {
+   192→      logger.error('Failed to load locked files from localStorage', error);
+   193→    }
+   194→  }
+   195→
+   196→  /**
+   197→   * Apply a lock to all files within a folder
+   198→   * @param currentFiles Current file map
+   199→   * @param updates Updates to apply
+   200→   * @param folderPath Path of the folder to lock
+   201→   */
+   202→  #applyLockToFolderContents(currentFiles: FileMap, updates: FileMap, folderPath: string) {
+   203→    const folderPrefix = folderPath.endsWith('/') ? folderPath : `${folderPath}/`;
+   204→
+   205→    // Find all files that are within this folder
+   206→    Object.entries(currentFiles).forEach(([path, file]) => {
+   207→      if (path.startsWith(folderPrefix) && file) {
+   208→        if (file.type === 'file') {
+   209→          updates[path] = {
+   210→            ...file,
+   211→            isLocked: true,
+   212→
+   213→            // Add a property to indicate this is locked by a parent folder
+   214→            lockedByFolder: folderPath,
+   215→          };
+   216→        } else if (file.type === 'folder') {
+   217→          updates[path] = {
+   218→            ...file,
+   219→            isLocked: true,
+   220→
+   221→            // Add a property to indicate this is locked by a parent folder
+   222→            lockedByFolder: folderPath,
+   223→          };
+   224→        }
+   225→      }
+   226→    });
+   227→  }
+   228→
+   229→  /**
+   230→   * Lock a file
+   231→   * @param filePath Path to the file to lock
+   232→   * @param chatId Optional chat ID (defaults to current chat)
+   233→   * @returns True if the file was successfully locked
+   234→   */
+   235→  lockFile(filePath: string, chatId?: string) {
+   236→    const file = this.getFile(filePath);
+   237→    const currentChatId = chatId || getCurrentChatId();
+   238→
+   239→    if (!file) {
+   240→      logger.error(`Cannot lock non-existent file: ${filePath}`);
+   241→      return false;
+   242→    }
+   243→
+   244→    // Update the file in the store
+   245→    this.files.setKey(filePath, {
+   246→      ...file,
+   247→      isLocked: true,
+   248→    });
+   249→
+   250→    // Persist to localStorage with chat ID
+   251→    addLockedFile(currentChatId, filePath);
+   252→
+   253→    logger.info(`File locked: ${filePath} for chat: ${currentChatId}`);
+   254→
+   255→    return true;
+   256→  }
+   257→
+   258→  /**
+   259→   * Lock a folder and all its contents
+   260→   * @param folderPath Path to the folder to lock
+   261→   * @param chatId Optional chat ID (defaults to current chat)
+   262→   * @returns True if the folder was successfully locked
+   263→   */
+   264→  lockFolder(folderPath: string, chatId?: string) {
+   265→    const folder = this.getFileOrFolder(folderPath);
+   266→    const currentFiles = this.files.get();
+   267→    const currentChatId = chatId || getCurrentChatId();
+   268→
+   269→    if (!folder || folder.type !== 'folder') {
+   270→      logger.error(`Cannot lock non-existent folder: ${folderPath}`);
+   271→      return false;
+   272→    }
+   273→
+   274→    const updates: FileMap = {};
+   275→
+   276→    // Update the folder in the store
+   277→    updates[folderPath] = {
+   278→      type: folder.type,
+   279→      isLocked: true,
+   280→    };
+   281→
+   282→    // Apply lock to all files within the folder
+   283→    this.#applyLockToFolderContents(currentFiles, updates, folderPath);
+   284→
+   285→    // Update the store with all changes
+   286→    this.files.set({ ...currentFiles, ...updates });
+   287→
+   288→    // Persist to localStorage with chat ID
+   289→    addLockedFolder(currentChatId, folderPath);
+   290→
+   291→    logger.info(`Folder locked: ${folderPath} for chat: ${currentChatId}`);
+   292→
+   293→    return true;
+   294→  }
+   295→
+   296→  /**
+   297→   * Unlock a file
+   298→   * @param filePath Path to the file to unlock
+   299→   * @param chatId Optional chat ID (defaults to current chat)
+   300→   * @returns True if the file was successfully unlocked
+   301→   */
+   302→  unlockFile(filePath: string, chatId?: string) {
+   303→    const file = this.getFile(filePath);
+   304→    const currentChatId = chatId || getCurrentChatId();
+   305→
+   306→    if (!file) {
+   307→      logger.error(`Cannot unlock non-existent file: ${filePath}`);
+   308→      return false;
+   309→    }
+   310→
+   311→    // Update the file in the store
+   312→    this.files.setKey(filePath, {
+   313→      ...file,
+   314→      isLocked: false,
+   315→      lockedByFolder: undefined, // Clear the parent folder lock reference if it exists
+   316→    });
+   317→
+   318→    // Remove from localStorage with chat ID
+   319→    removeLockedFile(currentChatId, filePath);
+   320→
+   321→    logger.info(`File unlocked: ${filePath} for chat: ${currentChatId}`);
+   322→
+   323→    return true;
+   324→  }
+   325→
+   326→  /**
+   327→   * Unlock a folder and all its contents
+   328→   * @param folderPath Path to the folder to unlock
+   329→   * @param chatId Optional chat ID (defaults to current chat)
+   330→   * @returns True if the folder was successfully unlocked
+   331→   */
+   332→  unlockFolder(folderPath: string, chatId?: string) {
+   333→    const folder = this.getFileOrFolder(folderPath);
+   334→    const currentFiles = this.files.get();
+   335→    const currentChatId = chatId || getCurrentChatId();
+   336→
+   337→    if (!folder || folder.type !== 'folder') {
+   338→      logger.error(`Cannot unlock non-existent folder: ${folderPath}`);
+   339→      return false;
+   340→    }
+   341→
+   342→    const updates: FileMap = {};
+   343→
+   344→    // Update the folder in the store
+   345→    updates[folderPath] = {
+   346→      type: folder.type,
+   347→      isLocked: false,
+   348→    };
+   349→
+   350→    // Find all files that are within this folder and unlock them
+   351→    const folderPrefix = folderPath.endsWith('/') ? folderPath : `${folderPath}/`;
+   352→
+   353→    Object.entries(currentFiles).forEach(([path, file]) => {
+   354→      if (path.startsWith(folderPrefix) && file) {
+   355→        if (file.type === 'file' && file.lockedByFolder === folderPath) {
+   356→          updates[path] = {
+   357→            ...file,
+   358→            isLocked: false,
+   359→            lockedByFolder: undefined,
+   360→          };
+   361→        } else if (file.type === 'folder' && file.lockedByFolder === folderPath) {
+   362→          updates[path] = {
+   363→            type: file.type,
+   364→            isLocked: false,
+   365→            lockedByFolder: undefined,
+   366→          };
+   367→        }
+   368→      }
+   369→    });
+   370→
+   371→    // Update the store with all changes
+   372→    this.files.set({ ...currentFiles, ...updates });
+   373→
+   374→    // Remove from localStorage with chat ID
+   375→    removeLockedFolder(currentChatId, folderPath);
+   376→
+   377→    logger.info(`Folder unlocked: ${folderPath} for chat: ${currentChatId}`);
+   378→
+   379→    return true;
+   380→  }
+   381→
+   382→  /**
+   383→   * Check if a file is locked
+   384→   * @param filePath Path to the file to check
+   385→   * @param chatId Optional chat ID (defaults to current chat)
+   386→   * @returns Object with locked status, lock mode, and what caused the lock
+   387→   */
+   388→  isFileLocked(filePath: string, chatId?: string): { locked: boolean; lockedBy?: string } {
+   389→    const file = this.getFile(filePath);
+   390→    const currentChatId = chatId || getCurrentChatId();
+   391→
+   392→    if (!file) {
+   393→      return { locked: false };
+   394→    }
+   395→
+   396→    // First check the in-memory state
+   397→    if (file.isLocked) {
+   398→      // If the file is locked by a folder, include that information
+   399→      if (file.lockedByFolder) {
+   400→        return {
+   401→          locked: true,
+   402→          lockedBy: file.lockedByFolder as string,
+   403→        };
+   404→      }
+   405→
+   406→      return {
+   407→        locked: true,
+   408→        lockedBy: filePath,
+   409→      };
+   410→    }
+   411→
+   412→    // Then check localStorage for direct file locks
+   413→    const lockedFiles = getLockedFilesForChat(currentChatId);
+   414→    const lockedFile = lockedFiles.find((item) => item.path === filePath);
+   415→
+   416→    if (lockedFile) {
+   417→      // Update the in-memory state to match localStorage
+   418→      this.files.setKey(filePath, {
+   419→        ...file,
+   420→        isLocked: true,
+   421→      });
+   422→
+   423→      return { locked: true, lockedBy: filePath };
+   424→    }
+   425→
+   426→    // Finally, check if the file is in a locked folder
+   427→    const folderLockResult = this.isFileInLockedFolder(filePath, currentChatId);
+   428→
+   429→    if (folderLockResult.locked) {
+   430→      // Update the in-memory state to reflect the folder lock
+   431→      this.files.setKey(filePath, {
+   432→        ...file,
+   433→        isLocked: true,
+   434→        lockedByFolder: folderLockResult.lockedBy,
+   435→      });
+   436→
+   437→      return folderLockResult;
+   438→    }
+   439→
+   440→    return { locked: false };
+   441→  }
+   442→
+   443→  /**
+   444→   * Check if a file is within a locked folder
+   445→   * @param filePath Path to the file to check
+   446→   * @param chatId Optional chat ID (defaults to current chat)
+   447→   * @returns Object with locked status, lock mode, and the folder that caused the lock
+   448→   */
+   449→  isFileInLockedFolder(filePath: string, chatId?: string): { locked: boolean; lockedBy?: string } {
+   450→    const currentChatId = chatId || getCurrentChatId();
+   451→
+   452→    // Use the optimized function from lockedFiles.ts
+   453→    return isPathInLockedFolder(currentChatId, filePath);
+   454→  }
+   455→
+   456→  /**
+   457→   * Check if a folder is locked
+   458→   * @param folderPath Path to the folder to check
+   459→   * @param chatId Optional chat ID (defaults to current chat)
+   460→   * @returns Object with locked status and lock mode
+   461→   */
+   462→  isFolderLocked(folderPath: string, chatId?: string): { isLocked: boolean; lockedBy?: string } {
+   463→    const folder = this.getFileOrFolder(folderPath);
+   464→    const currentChatId = chatId || getCurrentChatId();
+   465→
+   466→    if (!folder || folder.type !== 'folder') {
+   467→      return { isLocked: false };
+   468→    }
+   469→
+   470→    // First check the in-memory state
+   471→    if (folder.isLocked) {
+   472→      return {
+   473→        isLocked: true,
+   474→        lockedBy: folderPath,
+   475→      };
+   476→    }
+   477→
+   478→    // Then check localStorage for this specific chat
+   479→    const lockedFolders = getLockedFoldersForChat(currentChatId);
+   480→    const lockedFolder = lockedFolders.find((item) => item.path === folderPath);
+   481→
+   482→    if (lockedFolder) {
+   483→      // Update the in-memory state to match localStorage
+   484→      this.files.setKey(folderPath, {
+   485→        type: folder.type,
+   486→        isLocked: true,
+   487→      });
+   488→
+   489→      return { isLocked: true, lockedBy: folderPath };
+   490→    }
+   491→
+   492→    return { isLocked: false };
+   493→  }
+   494→
+   495→  getFile(filePath: string) {
+   496→    const dirent = this.files.get()[filePath];
+   497→
+   498→    if (!dirent) {
+   499→      return undefined;
+   500→    }
+   501→
+   502→    // For backward compatibility, only return file type dirents
+   503→    if (dirent.type !== 'file') {
+   504→      return undefined;
+   505→    }
+   506→
+   507→    return dirent;
+   508→  }
+   509→
+   510→  /**
+   511→   * Get any file or folder from the file system
+   512→   * @param path Path to the file or folder
+   513→   * @returns The file or folder, or undefined if it doesn't exist
+   514→   */
+   515→  getFileOrFolder(path: string) {
+   516→    return this.files.get()[path];
+   517→  }
+   518→
+   519→  getFileModifications() {
+   520→    return computeFileModifications(this.files.get(), this.#modifiedFiles);
+   521→  }
+   522→  getModifiedFiles() {
+   523→    let modifiedFiles: { [path: string]: File } | undefined = undefined;
+   524→
+   525→    for (const [filePath, originalContent] of this.#modifiedFiles) {
+   526→      const file = this.files.get()[filePath];
+   527→
+   528→      if (file?.type !== 'file') {
+   529→        continue;
+   530→      }
+   531→
+   532→      if (file.content === originalContent) {
+   533→        continue;
+   534→      }
+   535→
+   536→      if (!modifiedFiles) {
+   537→        modifiedFiles = {};
+   538→      }
+   539→
+   540→      modifiedFiles[filePath] = file;
+   541→    }
+   542→
+   543→    return modifiedFiles;
+   544→  }
+   545→
+   546→  resetFileModifications() {
+   547→    this.#modifiedFiles.clear();
+   548→  }
+   549→
+   550→  async saveFile(filePath: string, content: string) {
+   551→    const webcontainer = await this.#webcontainer;
+   552→
+   553→    try {
+   554→      const relativePath = path.relative(webcontainer.workdir, filePath);
+   555→
+   556→      if (!relativePath) {
+   557→        throw new Error(`EINVAL: invalid file path, write '${relativePath}'`);
+   558→      }
+   559→
+   560→      const oldContent = this.getFile(filePath)?.content;
+   561→
+   562→      if (!oldContent && oldContent !== '') {
+   563→        unreachable('Expected content to be defined');
+   564→      }
+   565→
+   566→      await webcontainer.fs.writeFile(relativePath, content);
+   567→
+   568→      if (!this.#modifiedFiles.has(filePath)) {
+   569→        this.#modifiedFiles.set(filePath, oldContent);
+   570→      }
+   571→
+   572→      // Get the current lock state before updating
+   573→      const currentFile = this.files.get()[filePath];
+   574→      const isLocked = currentFile?.type === 'file' ? currentFile.isLocked : false;
+   575→
+   576→      // we immediately update the file and don't rely on the `change` event coming from the watcher
+   577→      this.files.setKey(filePath, {
+   578→        type: 'file',
+   579→        content,
+   580→        isBinary: false,
+   581→        isLocked,
+   582→      });
+   583→
+   584→      logger.info('File updated');
+   585→    } catch (error) {
+   586→      logger.error('Failed to update file content\n\n', error);
+   587→
+   588→      throw error;
+   589→    }
+   590→  }
+   591→
+   592→  async #init() {
+   593→    const webcontainer = await this.#webcontainer;
+   594→
+   595→    // Clean up any files that were previously deleted
+   596→    this.#cleanupDeletedFiles();
+   597→
+   598→    // Set up file watcher
+   599→    webcontainer.internal.watchPaths(
+   600→      {
+   601→        include: [`${WORK_DIR}/**`],
+   602→        exclude: ['**/node_modules', '.git', '**/package-lock.json'],
+   603→        includeContent: true,
+   604→      },
+   605→      bufferWatchEvents(100, this.#processEventBuffer.bind(this)),
+   606→    );
+   607→
+   608→    // Get the current chat ID
+   609→    const currentChatId = getCurrentChatId();
+   610→
+   611→    // Migrate any legacy locks to the current chat
+   612→    migrateLegacyLocks(currentChatId);
+   613→
+   614→    // Load locked files immediately for the current chat
+   615→    this.#loadLockedFiles(currentChatId);
+   616→
+   617→    /**
+   618→     * Also set up a timer to load locked files again after a delay.
+   619→     * This ensures that locks are applied even if files are loaded asynchronously.
+   620→     */
+   621→    setTimeout(() => {
+   622→      this.#loadLockedFiles(currentChatId);
+   623→    }, 2000);
+   624→
+   625→    /**
+   626→     * Set up a less frequent periodic check to ensure locks remain applied.
+   627→     * This is now less critical since we have the storage event listener.
+   628→     */
+   629→    setInterval(() => {
+   630→      // Clear the cache to force a fresh read from localStorage
+   631→      clearCache();
+   632→
+   633→      const latestChatId = getCurrentChatId();
+   634→      this.#loadLockedFiles(latestChatId);
+   635→    }, 30000); // Reduced from 10s to 30s
+   636→  }
+   637→
+   638→  /**
+   639→   * Removes any deleted files/folders from the store
+   640→   */
+   641→  #cleanupDeletedFiles() {
+   642→    if (this.#deletedPaths.size === 0) {
+   643→      return;
+   644→    }
+   645→
+   646→    const currentFiles = this.files.get();
+   647→    const pathsToDelete = new Set<string>();
+   648→
+   649→    // Precompute prefixes for efficient checking
+   650→    const deletedPrefixes = [...this.#deletedPaths].map((p) => p + '/');
+   651→
+   652→    // Iterate through all current files/folders once
+   653→    for (const [path, dirent] of Object.entries(currentFiles)) {
+   654→      // Skip if dirent is already undefined (shouldn't happen often but good practice)
+   655→      if (!dirent) {
+   656→        continue;
+   657→      }
+   658→
+   659→      // Check for exact match in deleted paths
+   660→      if (this.#deletedPaths.has(path)) {
+   661→        pathsToDelete.add(path);
+   662→        continue; // No need to check prefixes if it's an exact match
+   663→      }
+   664→
+   665→      // Check if the path starts with any of the deleted folder prefixes
+   666→      for (const prefix of deletedPrefixes) {
+   667→        if (path.startsWith(prefix)) {
+   668→          pathsToDelete.add(path);
+   669→          break; // Found a match, no need to check other prefixes for this path
+   670→        }
+   671→      }
+   672→    }
+   673→
+   674→    // Perform the deletions and updates based on the collected paths
+   675→    if (pathsToDelete.size > 0) {
+   676→      const updates: FileMap = {};
+   677→
+   678→      for (const pathToDelete of pathsToDelete) {
+   679→        const dirent = currentFiles[pathToDelete];
+   680→        updates[pathToDelete] = undefined; // Mark for deletion in the map update
+   681→
+   682→        if (dirent?.type === 'file') {
+   683→          this.#size--;
+   684→
+   685→          if (this.#modifiedFiles.has(pathToDelete)) {
+   686→            this.#modifiedFiles.delete(pathToDelete);
+   687→          }
+   688→        }
+   689→      }
+   690→
+   691→      // Apply all deletions to the store at once for potential efficiency
+   692→      this.files.set({ ...currentFiles, ...updates });
+   693→    }
+   694→  }
+   695→
+   696→  #processEventBuffer(events: Array<[events: PathWatcherEvent[]]>) {
+   697→    const watchEvents = events.flat(2);
+   698→
+   699→    for (const { type, path, buffer } of watchEvents) {
+   700→      // remove any trailing slashes
+   701→      const sanitizedPath = path.replace(/\/+$/g, '');
+   702→
+   703→      switch (type) {
+   704→        case 'add_dir': {
+   705→          // we intentionally add a trailing slash so we can distinguish files from folders in the file tree
+   706→          this.files.setKey(sanitizedPath, { type: 'folder' });
+   707→          break;
+   708→        }
+   709→        case 'remove_dir': {
+   710→          this.files.setKey(sanitizedPath, undefined);
+   711→
+   712→          for (const [direntPath] of Object.entries(this.files)) {
+   713→            if (direntPath.startsWith(sanitizedPath)) {
+   714→              this.files.setKey(direntPath, undefined);
+   715→            }
+   716→          }
+   717→
+   718→          break;
+   719→        }
+   720→        case 'add_file':
+   721→        case 'change': {
+   722→          if (type === 'add_file') {
+   723→            this.#size++;
+   724→          }
+   725→
+   726→          let content = '';
+   727→
+   728→          /**
+   729→           * @note This check is purely for the editor. The way we detect this is not
+   730→           * bullet-proof and it's a best guess so there might be false-positives.
+   731→           * The reason we do this is because we don't want to display binary files
+   732→           * in the editor nor allow to edit them.
+   733→           */
+   734→          const isBinary = isBinaryFile(buffer);
+   735→
+   736→          if (!isBinary) {
+   737→            content = this.#decodeFileContent(buffer);
+   738→          }
+   739→
+   740→          this.files.setKey(sanitizedPath, { type: 'file', content, isBinary });
+   741→
+   742→          break;
+   743→        }
+   744→        case 'remove_file': {
+   745→          this.#size--;
+   746→          this.files.setKey(sanitizedPath, undefined);
+   747→          break;
+   748→        }
+   749→        case 'update_directory': {
+   750→          // we don't care about these events
+   751→          break;
+   752→        }
+   753→      }
+   754→    }
+   755→  }
+   756→
+   757→  #decodeFileContent(buffer?: Uint8Array) {
+   758→    if (!buffer || buffer.byteLength === 0) {
+   759→      return '';
+   760→    }
+   761→
+   762→    try {
+   763→      return utf8TextDecoder.decode(buffer);
+   764→    } catch (error) {
+   765→      console.log(error);
+   766→      return '';
+   767→    }
+   768→  }
+   769→
+   770→  async createFile(filePath: string, content: string | Uint8Array = '') {
+   771→    const webcontainer = await this.#webcontainer;
+   772→
+   773→    try {
+   774→      const relativePath = path.relative(webcontainer.workdir, filePath);
+   775→
+   776→      if (!relativePath) {
+   777→        throw new Error(`EINVAL: invalid file path, create '${relativePath}'`);
+   778→      }
+   779→
+   780→      const dirPath = path.dirname(relativePath);
+   781→
+   782→      if (dirPath !== '.') {
+   783→        await webcontainer.fs.mkdir(dirPath, { recursive: true });
+   784→      }
+   785→
+   786→      const isBinary = content instanceof Uint8Array;
+   787→
+   788→      if (isBinary) {
+   789→        await webcontainer.fs.writeFile(relativePath, Buffer.from(content));
+   790→
+   791→        const base64Content = Buffer.from(content).toString('base64');
+   792→        this.files.setKey(filePath, {
+   793→          type: 'file',
+   794→          content: base64Content,
+   795→          isBinary: true,
+   796→          isLocked: false,
+   797→        });
+   798→
+   799→        this.#modifiedFiles.set(filePath, base64Content);
+   800→      } else {
+   801→        const contentToWrite = (content as string).length === 0 ? ' ' : content;
+   802→        await webcontainer.fs.writeFile(relativePath, contentToWrite);
+   803→
+   804→        this.files.setKey(filePath, {
+   805→          type: 'file',
+   806→          content: content as string,
+   807→          isBinary: false,
+   808→          isLocked: false,
+   809→        });
+   810→
+   811→        this.#modifiedFiles.set(filePath, content as string);
+   812→      }
+   813→
+   814→      logger.info(`File created: ${filePath}`);
+   815→
+   816→      return true;
+   817→    } catch (error) {
+   818→      logger.error('Failed to create file\n\n', error);
+   819→      throw error;
+   820→    }
+   821→  }
+   822→
+   823→  async createFolder(folderPath: string) {
+   824→    const webcontainer = await this.#webcontainer;
+   825→
+   826→    try {
+   827→      const relativePath = path.relative(webcontainer.workdir, folderPath);
+   828→
+   829→      if (!relativePath) {
+   830→        throw new Error(`EINVAL: invalid folder path, create '${relativePath}'`);
+   831→      }
+   832→
+   833→      await webcontainer.fs.mkdir(relativePath, { recursive: true });
+   834→
+   835→      this.files.setKey(folderPath, { type: 'folder' });
+   836→
+   837→      logger.info(`Folder created: ${folderPath}`);
+   838→
+   839→      return true;
+   840→    } catch (error) {
+   841→      logger.error('Failed to create folder\n\n', error);
+   842→      throw error;
+   843→    }
+   844→  }
+   845→
+   846→  async deleteFile(filePath: string) {
+   847→    const webcontainer = await this.#webcontainer;
+   848→
+   849→    try {
+   850→      const relativePath = path.relative(webcontainer.workdir, filePath);
+   851→
+   852→      if (!relativePath) {
+   853→        throw new Error(`EINVAL: invalid file path, delete '${relativePath}'`);
+   854→      }
+   855→
+   856→      await webcontainer.fs.rm(relativePath);
+   857→
+   858→      this.#deletedPaths.add(filePath);
+   859→
+   860→      this.files.setKey(filePath, undefined);
+   861→      this.#size--;
+   862→
+   863→      if (this.#modifiedFiles.has(filePath)) {
+   864→        this.#modifiedFiles.delete(filePath);
+   865→      }
+   866→
+   867→      this.#persistDeletedPaths();
+   868→
+   869→      logger.info(`File deleted: ${filePath}`);
+   870→
+   871→      return true;
+   872→    } catch (error) {
+   873→      logger.error('Failed to delete file\n\n', error);
+   874→      throw error;
+   875→    }
+   876→  }
+   877→
+   878→  async deleteFolder(folderPath: string) {
+   879→    const webcontainer = await this.#webcontainer;
+   880→
+   881→    try {
+   882→      const relativePath = path.relative(webcontainer.workdir, folderPath);
+   883→
+   884→      if (!relativePath) {
+   885→        throw new Error(`EINVAL: invalid folder path, delete '${relativePath}'`);
+   886→      }
+   887→
+   888→      await webcontainer.fs.rm(relativePath, { recursive: true });
+   889→
+   890→      this.#deletedPaths.add(folderPath);
+   891→
+   892→      this.files.setKey(folderPath, undefined);
+   893→
+   894→      const allFiles = this.files.get();
+   895→
+   896→      for (const [path, dirent] of Object.entries(allFiles)) {
+   897→        if (path.startsWith(folderPath + '/')) {
+   898→          this.files.setKey(path, undefined);
+   899→
+   900→          this.#deletedPaths.add(path);
+   901→
+   902→          if (dirent?.type === 'file') {
+   903→            this.#size--;
+   904→          }
+   905→
+   906→          if (dirent?.type === 'file' && this.#modifiedFiles.has(path)) {
+   907→            this.#modifiedFiles.delete(path);
+   908→          }
+   909→        }
+   910→      }
+   911→
+   912→      this.#persistDeletedPaths();
+   913→
+   914→      logger.info(`Folder deleted: ${folderPath}`);
+   915→
+   916→      return true;
+   917→    } catch (error) {
+   918→      logger.error('Failed to delete folder\n\n', error);
+   919→      throw error;
+   920→    }
+   921→  }
+   922→
+   923→  // method to persist deleted paths to localStorage
+   924→  #persistDeletedPaths() {
+   925→    try {
+   926→      if (typeof localStorage !== 'undefined') {
+   927→        localStorage.setItem('bolt-deleted-paths', JSON.stringify([...this.#deletedPaths]));
+   928→      }
+   929→    } catch (error) {
+   930→      logger.error('Failed to persist deleted paths to localStorage', error);
+   931→    }
+   932→  }
+   933→}
+   934→
+   935→function isBinaryFile(buffer: Uint8Array | undefined) {
+   936→  if (buffer === undefined) {
+   937→    return false;
+   938→  }
+   939→
+   940→  return getEncoding(convertToBuffer(buffer), { chunkLength: 100 }) === 'binary';
+   941→}
+   942→
+   943→/**
+   944→ * Converts a `Uint8Array` into a Node.js `Buffer` by copying the prototype.
+   945→ * The goal is to  avoid expensive copies. It does create a new typed array
+   946→ * but that's generally cheap as long as it uses the same underlying
+   947→ * array buffer.
+   948→ */
+   949→function convertToBuffer(view: Uint8Array): Buffer {
+   950→  return Buffer.from(view.buffer, view.byteOffset, view.byteLength);
+   951→}
+   952→

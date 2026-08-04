@@ -1,0 +1,970 @@
+     1→import { atom, map, type MapStore, type ReadableAtom, type WritableAtom } from 'nanostores';
+     2→import type { EditorDocument, ScrollPosition } from '~/components/editor/codemirror/CodeMirrorEditor';
+     3→import { ActionRunner } from '~/lib/runtime/action-runner';
+     4→import type { ActionCallbackData, ArtifactCallbackData } from '~/lib/runtime/message-parser';
+     5→import { webcontainer } from '~/lib/webcontainer';
+     6→import type { ITerminal } from '~/types/terminal';
+     7→import { unreachable } from '~/utils/unreachable';
+     8→import { EditorStore } from './editor';
+     9→import { FilesStore, type FileMap } from './files';
+    10→import { PreviewsStore } from './previews';
+    11→import { TerminalStore } from './terminal';
+    12→import JSZip from 'jszip';
+    13→import fileSaver from 'file-saver';
+    14→import { Octokit, type RestEndpointMethodTypes } from '@octokit/rest';
+    15→import { path } from '~/utils/path';
+    16→import { extractRelativePath } from '~/utils/diff';
+    17→import { description } from '~/lib/persistence';
+    18→import Cookies from 'js-cookie';
+    19→import { createSampler } from '~/utils/sampler';
+    20→import type { ActionAlert, DeployAlert, SupabaseAlert } from '~/types/actions';
+    21→
+    22→const { saveAs } = fileSaver;
+    23→
+    24→export interface ArtifactState {
+    25→  id: string;
+    26→  title: string;
+    27→  type?: string;
+    28→  closed: boolean;
+    29→  runner: ActionRunner;
+    30→}
+    31→
+    32→export type ArtifactUpdateState = Pick<ArtifactState, 'title' | 'closed'>;
+    33→
+    34→type Artifacts = MapStore<Record<string, ArtifactState>>;
+    35→
+    36→export type WorkbenchViewType = 'code' | 'diff' | 'preview';
+    37→
+    38→export class WorkbenchStore {
+    39→  #previewsStore = new PreviewsStore(webcontainer);
+    40→  #filesStore = new FilesStore(webcontainer);
+    41→  #editorStore = new EditorStore(this.#filesStore);
+    42→  #terminalStore = new TerminalStore(webcontainer);
+    43→
+    44→  #reloadedMessages = new Set<string>();
+    45→
+    46→  artifacts: Artifacts = import.meta.hot?.data.artifacts ?? map({});
+    47→
+    48→  showWorkbench: WritableAtom<boolean> = import.meta.hot?.data.showWorkbench ?? atom(false);
+    49→  currentView: WritableAtom<WorkbenchViewType> = import.meta.hot?.data.currentView ?? atom('code');
+    50→  unsavedFiles: WritableAtom<Set<string>> = import.meta.hot?.data.unsavedFiles ?? atom(new Set<string>());
+    51→  actionAlert: WritableAtom<ActionAlert | undefined> =
+    52→    import.meta.hot?.data.actionAlert ?? atom<ActionAlert | undefined>(undefined);
+    53→  supabaseAlert: WritableAtom<SupabaseAlert | undefined> =
+    54→    import.meta.hot?.data.supabaseAlert ?? atom<SupabaseAlert | undefined>(undefined);
+    55→  deployAlert: WritableAtom<DeployAlert | undefined> =
+    56→    import.meta.hot?.data.deployAlert ?? atom<DeployAlert | undefined>(undefined);
+    57→  modifiedFiles = new Set<string>();
+    58→  artifactIdList: string[] = [];
+    59→  #globalExecutionQueue = Promise.resolve();
+    60→  constructor() {
+    61→    if (import.meta.hot) {
+    62→      import.meta.hot.data.artifacts = this.artifacts;
+    63→      import.meta.hot.data.unsavedFiles = this.unsavedFiles;
+    64→      import.meta.hot.data.showWorkbench = this.showWorkbench;
+    65→      import.meta.hot.data.currentView = this.currentView;
+    66→      import.meta.hot.data.actionAlert = this.actionAlert;
+    67→      import.meta.hot.data.supabaseAlert = this.supabaseAlert;
+    68→      import.meta.hot.data.deployAlert = this.deployAlert;
+    69→
+    70→      // Ensure binary files are properly preserved across hot reloads
+    71→      const filesMap = this.files.get();
+    72→
+    73→      for (const [path, dirent] of Object.entries(filesMap)) {
+    74→        if (dirent?.type === 'file' && dirent.isBinary && dirent.content) {
+    75→          // Make sure binary content is preserved
+    76→          this.files.setKey(path, { ...dirent });
+    77→        }
+    78→      }
+    79→    }
+    80→  }
+    81→
+    82→  addToExecutionQueue(callback: () => Promise<void>) {
+    83→    this.#globalExecutionQueue = this.#globalExecutionQueue.then(() => callback());
+    84→  }
+    85→
+    86→  get previews() {
+    87→    return this.#previewsStore.previews;
+    88→  }
+    89→
+    90→  get files() {
+    91→    return this.#filesStore.files;
+    92→  }
+    93→
+    94→  get currentDocument(): ReadableAtom<EditorDocument | undefined> {
+    95→    return this.#editorStore.currentDocument;
+    96→  }
+    97→
+    98→  get selectedFile(): ReadableAtom<string | undefined> {
+    99→    return this.#editorStore.selectedFile;
+   100→  }
+   101→
+   102→  get firstArtifact(): ArtifactState | undefined {
+   103→    return this.#getArtifact(this.artifactIdList[0]);
+   104→  }
+   105→
+   106→  get filesCount(): number {
+   107→    return this.#filesStore.filesCount;
+   108→  }
+   109→
+   110→  get showTerminal() {
+   111→    return this.#terminalStore.showTerminal;
+   112→  }
+   113→  get boltTerminal() {
+   114→    return this.#terminalStore.boltTerminal;
+   115→  }
+   116→  get alert() {
+   117→    return this.actionAlert;
+   118→  }
+   119→  clearAlert() {
+   120→    this.actionAlert.set(undefined);
+   121→  }
+   122→
+   123→  /**
+   124→   * Refresh all currently-active previews so the iframe re-loads the latest
+   125→   * WebContainer files. Delegates to the real PreviewsStore instance backed by
+   126→   * the live WebContainer (avoiding the broken fake instance in
+   127→   * usePreviewStore()).
+   128→   */
+   129→  refreshAllPreviews() {
+   130→    this.#previewsStore.refreshAllPreviews();
+   131→  }
+   132→
+   133→  get SupabaseAlert() {
+   134→    return this.supabaseAlert;
+   135→  }
+   136→
+   137→  clearSupabaseAlert() {
+   138→    this.supabaseAlert.set(undefined);
+   139→  }
+   140→
+   141→  get DeployAlert() {
+   142→    return this.deployAlert;
+   143→  }
+   144→
+   145→  clearDeployAlert() {
+   146→    this.deployAlert.set(undefined);
+   147→  }
+   148→
+   149→  toggleTerminal(value?: boolean) {
+   150→    this.#terminalStore.toggleTerminal(value);
+   151→  }
+   152→
+   153→  attachTerminal(terminal: ITerminal) {
+   154→    this.#terminalStore.attachTerminal(terminal);
+   155→  }
+   156→  attachBoltTerminal(terminal: ITerminal) {
+   157→    this.#terminalStore.attachBoltTerminal(terminal);
+   158→  }
+   159→
+   160→  detachTerminal(terminal: ITerminal) {
+   161→    this.#terminalStore.detachTerminal(terminal);
+   162→  }
+   163→
+   164→  onTerminalResize(cols: number, rows: number) {
+   165→    this.#terminalStore.onTerminalResize(cols, rows);
+   166→  }
+   167→
+   168→  setDocuments(files: FileMap) {
+   169→    this.#editorStore.setDocuments(files);
+   170→
+   171→    if (this.#filesStore.filesCount > 0 && this.currentDocument.get() === undefined) {
+   172→      // we find the first file and select it
+   173→      for (const [filePath, dirent] of Object.entries(files)) {
+   174→        if (dirent?.type === 'file') {
+   175→          this.setSelectedFile(filePath);
+   176→          break;
+   177→        }
+   178→      }
+   179→    }
+   180→  }
+   181→
+   182→  setShowWorkbench(show: boolean) {
+   183→    this.showWorkbench.set(show);
+   184→  }
+   185→
+   186→  setCurrentDocumentContent(newContent: string) {
+   187→    const filePath = this.currentDocument.get()?.filePath;
+   188→
+   189→    if (!filePath) {
+   190→      return;
+   191→    }
+   192→
+   193→    const originalContent = this.#filesStore.getFile(filePath)?.content;
+   194→    const unsavedChanges = originalContent !== undefined && originalContent !== newContent;
+   195→
+   196→    this.#editorStore.updateFile(filePath, newContent);
+   197→
+   198→    const currentDocument = this.currentDocument.get();
+   199→
+   200→    if (currentDocument) {
+   201→      const previousUnsavedFiles = this.unsavedFiles.get();
+   202→
+   203→      if (unsavedChanges && previousUnsavedFiles.has(currentDocument.filePath)) {
+   204→        return;
+   205→      }
+   206→
+   207→      const newUnsavedFiles = new Set(previousUnsavedFiles);
+   208→
+   209→      if (unsavedChanges) {
+   210→        newUnsavedFiles.add(currentDocument.filePath);
+   211→      } else {
+   212→        newUnsavedFiles.delete(currentDocument.filePath);
+   213→      }
+   214→
+   215→      this.unsavedFiles.set(newUnsavedFiles);
+   216→    }
+   217→  }
+   218→
+   219→  setCurrentDocumentScrollPosition(position: ScrollPosition) {
+   220→    const editorDocument = this.currentDocument.get();
+   221→
+   222→    if (!editorDocument) {
+   223→      return;
+   224→    }
+   225→
+   226→    const { filePath } = editorDocument;
+   227→
+   228→    this.#editorStore.updateScrollPosition(filePath, position);
+   229→  }
+   230→
+   231→  setSelectedFile(filePath: string | undefined) {
+   232→    this.#editorStore.setSelectedFile(filePath);
+   233→  }
+   234→
+   235→  async saveFile(filePath: string) {
+   236→    const documents = this.#editorStore.documents.get();
+   237→    const document = documents[filePath];
+   238→
+   239→    if (document === undefined) {
+   240→      return;
+   241→    }
+   242→
+   243→    /*
+   244→     * For scoped locks, we would need to implement diff checking here
+   245→     * to determine if the user is modifying existing code or just adding new code
+   246→     * This is a more complex feature that would be implemented in a future update
+   247→     */
+   248→
+   249→    await this.#filesStore.saveFile(filePath, document.value);
+   250→
+   251→    const newUnsavedFiles = new Set(this.unsavedFiles.get());
+   252→    newUnsavedFiles.delete(filePath);
+   253→
+   254→    this.unsavedFiles.set(newUnsavedFiles);
+   255→  }
+   256→
+   257→  async saveCurrentDocument() {
+   258→    const currentDocument = this.currentDocument.get();
+   259→
+   260→    if (currentDocument === undefined) {
+   261→      return;
+   262→    }
+   263→
+   264→    await this.saveFile(currentDocument.filePath);
+   265→  }
+   266→
+   267→  resetCurrentDocument() {
+   268→    const currentDocument = this.currentDocument.get();
+   269→
+   270→    if (currentDocument === undefined) {
+   271→      return;
+   272→    }
+   273→
+   274→    const { filePath } = currentDocument;
+   275→    const file = this.#filesStore.getFile(filePath);
+   276→
+   277→    if (!file) {
+   278→      return;
+   279→    }
+   280→
+   281→    this.setCurrentDocumentContent(file.content);
+   282→  }
+   283→
+   284→  async saveAllFiles() {
+   285→    for (const filePath of this.unsavedFiles.get()) {
+   286→      await this.saveFile(filePath);
+   287→    }
+   288→  }
+   289→
+   290→  getFileModifcations() {
+   291→    return this.#filesStore.getFileModifications();
+   292→  }
+   293→
+   294→  getModifiedFiles() {
+   295→    return this.#filesStore.getModifiedFiles();
+   296→  }
+   297→
+   298→  resetAllFileModifications() {
+   299→    this.#filesStore.resetFileModifications();
+   300→  }
+   301→
+   302→  /**
+   303→   * Lock a file to prevent edits
+   304→   * @param filePath Path to the file to lock
+   305→   * @returns True if the file was successfully locked
+   306→   */
+   307→  lockFile(filePath: string) {
+   308→    return this.#filesStore.lockFile(filePath);
+   309→  }
+   310→
+   311→  /**
+   312→   * Lock a folder and all its contents to prevent edits
+   313→   * @param folderPath Path to the folder to lock
+   314→   * @returns True if the folder was successfully locked
+   315→   */
+   316→  lockFolder(folderPath: string) {
+   317→    return this.#filesStore.lockFolder(folderPath);
+   318→  }
+   319→
+   320→  /**
+   321→   * Unlock a file to allow edits
+   322→   * @param filePath Path to the file to unlock
+   323→   * @returns True if the file was successfully unlocked
+   324→   */
+   325→  unlockFile(filePath: string) {
+   326→    return this.#filesStore.unlockFile(filePath);
+   327→  }
+   328→
+   329→  /**
+   330→   * Unlock a folder and all its contents to allow edits
+   331→   * @param folderPath Path to the folder to unlock
+   332→   * @returns True if the folder was successfully unlocked
+   333→   */
+   334→  unlockFolder(folderPath: string) {
+   335→    return this.#filesStore.unlockFolder(folderPath);
+   336→  }
+   337→
+   338→  /**
+   339→   * Check if a file is locked
+   340→   * @param filePath Path to the file to check
+   341→   * @returns Object with locked status, lock mode, and what caused the lock
+   342→   */
+   343→  isFileLocked(filePath: string) {
+   344→    return this.#filesStore.isFileLocked(filePath);
+   345→  }
+   346→
+   347→  /**
+   348→   * Check if a folder is locked
+   349→   * @param folderPath Path to the folder to check
+   350→   * @returns Object with locked status, lock mode, and what caused the lock
+   351→   */
+   352→  isFolderLocked(folderPath: string) {
+   353→    return this.#filesStore.isFolderLocked(folderPath);
+   354→  }
+   355→
+   356→  async createFile(filePath: string, content: string | Uint8Array = '') {
+   357→    try {
+   358→      const success = await this.#filesStore.createFile(filePath, content);
+   359→
+   360→      if (success) {
+   361→        this.setSelectedFile(filePath);
+   362→
+   363→        /*
+   364→         * For empty files, we need to ensure they're not marked as unsaved
+   365→         * Only check for empty string, not empty Uint8Array
+   366→         */
+   367→        if (typeof content === 'string' && content === '') {
+   368→          const newUnsavedFiles = new Set(this.unsavedFiles.get());
+   369→          newUnsavedFiles.delete(filePath);
+   370→          this.unsavedFiles.set(newUnsavedFiles);
+   371→        }
+   372→      }
+   373→
+   374→      return success;
+   375→    } catch (error) {
+   376→      console.error('Failed to create file:', error);
+   377→      throw error;
+   378→    }
+   379→  }
+   380→
+   381→  async createFolder(folderPath: string) {
+   382→    try {
+   383→      return await this.#filesStore.createFolder(folderPath);
+   384→    } catch (error) {
+   385→      console.error('Failed to create folder:', error);
+   386→      throw error;
+   387→    }
+   388→  }
+   389→
+   390→  async deleteFile(filePath: string) {
+   391→    try {
+   392→      const currentDocument = this.currentDocument.get();
+   393→      const isCurrentFile = currentDocument?.filePath === filePath;
+   394→
+   395→      const success = await this.#filesStore.deleteFile(filePath);
+   396→
+   397→      if (success) {
+   398→        const newUnsavedFiles = new Set(this.unsavedFiles.get());
+   399→
+   400→        if (newUnsavedFiles.has(filePath)) {
+   401→          newUnsavedFiles.delete(filePath);
+   402→          this.unsavedFiles.set(newUnsavedFiles);
+   403→        }
+   404→
+   405→        if (isCurrentFile) {
+   406→          const files = this.files.get();
+   407→          let nextFile: string | undefined = undefined;
+   408→
+   409→          for (const [path, dirent] of Object.entries(files)) {
+   410→            if (dirent?.type === 'file') {
+   411→              nextFile = path;
+   412→              break;
+   413→            }
+   414→          }
+   415→
+   416→          this.setSelectedFile(nextFile);
+   417→        }
+   418→      }
+   419→
+   420→      return success;
+   421→    } catch (error) {
+   422→      console.error('Failed to delete file:', error);
+   423→      throw error;
+   424→    }
+   425→  }
+   426→
+   427→  async deleteFolder(folderPath: string) {
+   428→    try {
+   429→      const currentDocument = this.currentDocument.get();
+   430→      const isInCurrentFolder = currentDocument?.filePath?.startsWith(folderPath + '/');
+   431→
+   432→      const success = await this.#filesStore.deleteFolder(folderPath);
+   433→
+   434→      if (success) {
+   435→        const unsavedFiles = this.unsavedFiles.get();
+   436→        const newUnsavedFiles = new Set<string>();
+   437→
+   438→        for (const file of unsavedFiles) {
+   439→          if (!file.startsWith(folderPath + '/')) {
+   440→            newUnsavedFiles.add(file);
+   441→          }
+   442→        }
+   443→
+   444→        if (newUnsavedFiles.size !== unsavedFiles.size) {
+   445→          this.unsavedFiles.set(newUnsavedFiles);
+   446→        }
+   447→
+   448→        if (isInCurrentFolder) {
+   449→          const files = this.files.get();
+   450→          let nextFile: string | undefined = undefined;
+   451→
+   452→          for (const [path, dirent] of Object.entries(files)) {
+   453→            if (dirent?.type === 'file') {
+   454→              nextFile = path;
+   455→              break;
+   456→            }
+   457→          }
+   458→
+   459→          this.setSelectedFile(nextFile);
+   460→        }
+   461→      }
+   462→
+   463→      return success;
+   464→    } catch (error) {
+   465→      console.error('Failed to delete folder:', error);
+   466→      throw error;
+   467→    }
+   468→  }
+   469→
+   470→  abortAllActions() {
+   471→    // TODO: what do we wanna do and how do we wanna recover from this?
+   472→  }
+   473→
+   474→  setReloadedMessages(messages: string[]) {
+   475→    this.#reloadedMessages = new Set(messages);
+   476→  }
+   477→
+   478→  addArtifact({ messageId, title, id, type }: ArtifactCallbackData) {
+   479→    const artifact = this.#getArtifact(id);
+   480→
+   481→    if (artifact) {
+   482→      return;
+   483→    }
+   484→
+   485→    if (!this.artifactIdList.includes(id)) {
+   486→      this.artifactIdList.push(id);
+   487→    }
+   488→
+   489→    this.artifacts.setKey(id, {
+   490→      id,
+   491→      title,
+   492→      closed: false,
+   493→      type,
+   494→      runner: new ActionRunner(
+   495→        webcontainer,
+   496→        () => this.boltTerminal,
+   497→        (alert) => {
+   498→          if (this.#reloadedMessages.has(messageId)) {
+   499→            return;
+   500→          }
+   501→
+   502→          this.actionAlert.set(alert);
+   503→        },
+   504→        (alert) => {
+   505→          if (this.#reloadedMessages.has(messageId)) {
+   506→            return;
+   507→          }
+   508→
+   509→          this.supabaseAlert.set(alert);
+   510→        },
+   511→        (alert) => {
+   512→          if (this.#reloadedMessages.has(messageId)) {
+   513→            return;
+   514→          }
+   515→
+   516→          this.deployAlert.set(alert);
+   517→        },
+   518→      ),
+   519→    });
+   520→  }
+   521→
+   522→  updateArtifact({ artifactId }: ArtifactCallbackData, state: Partial<ArtifactUpdateState>) {
+   523→    if (!artifactId) {
+   524→      return;
+   525→    }
+   526→
+   527→    const artifact = this.#getArtifact(artifactId);
+   528→
+   529→    if (!artifact) {
+   530→      return;
+   531→    }
+   532→
+   533→    this.artifacts.setKey(artifactId, { ...artifact, ...state });
+   534→  }
+   535→  addAction(data: ActionCallbackData) {
+   536→    // this._addAction(data);
+   537→
+   538→    this.addToExecutionQueue(() => this._addAction(data));
+   539→  }
+   540→  async _addAction(data: ActionCallbackData) {
+   541→    const { artifactId } = data;
+   542→
+   543→    const artifact = this.#getArtifact(artifactId);
+   544→
+   545→    if (!artifact) {
+   546→      unreachable('Artifact not found');
+   547→    }
+   548→
+   549→    return artifact.runner.addAction(data);
+   550→  }
+   551→
+   552→  runAction(data: ActionCallbackData, isStreaming: boolean = false) {
+   553→    if (isStreaming) {
+   554→      this.actionStreamSampler(data, isStreaming);
+   555→    } else {
+   556→      this.addToExecutionQueue(() => this._runAction(data, isStreaming));
+   557→    }
+   558→  }
+   559→  async _runAction(data: ActionCallbackData, isStreaming: boolean = false) {
+   560→    const { artifactId } = data;
+   561→
+   562→    const artifact = this.#getArtifact(artifactId);
+   563→
+   564→    if (!artifact) {
+   565→      unreachable('Artifact not found');
+   566→    }
+   567→
+   568→    const action = artifact.runner.actions.get()[data.actionId];
+   569→
+   570→    if (!action || action.executed) {
+   571→      return;
+   572→    }
+   573→
+   574→    if (data.action.type === 'file') {
+   575→      const wc = await webcontainer;
+   576→      const fullPath = path.join(wc.workdir, data.action.filePath);
+   577→
+   578→      /*
+   579→       * For scoped locks, we would need to implement diff checking here
+   580→       * to determine if the AI is modifying existing code or just adding new code
+   581→       * This is a more complex feature that would be implemented in a future update
+   582→       */
+   583→
+   584→      if (this.selectedFile.value !== fullPath) {
+   585→        this.setSelectedFile(fullPath);
+   586→      }
+   587→
+   588→      if (this.currentView.value !== 'code') {
+   589→        this.currentView.set('code');
+   590→      }
+   591→
+   592→      const doc = this.#editorStore.documents.get()[fullPath];
+   593→
+   594→      if (!doc) {
+   595→        await artifact.runner.runAction(data, isStreaming);
+   596→      }
+   597→
+   598→      this.#editorStore.updateFile(fullPath, data.action.content);
+   599→
+   600→      if (!isStreaming && data.action.content) {
+   601→        await this.saveFile(fullPath);
+   602→      }
+   603→
+   604→      if (!isStreaming) {
+   605→        await artifact.runner.runAction(data);
+   606→        this.resetAllFileModifications();
+   607→      }
+   608→    } else {
+   609→      await artifact.runner.runAction(data);
+   610→    }
+   611→  }
+   612→
+   613→  actionStreamSampler = createSampler(async (data: ActionCallbackData, isStreaming: boolean = false) => {
+   614→    return await this._runAction(data, isStreaming);
+   615→  }, 100); // TODO: remove this magic number to have it configurable
+   616→
+   617→  #getArtifact(id: string) {
+   618→    const artifacts = this.artifacts.get();
+   619→    return artifacts[id];
+   620→  }
+   621→
+   622→  async downloadZip() {
+   623→    const zip = new JSZip();
+   624→    const files = this.files.get();
+   625→
+   626→    // Get the project name from the description input, or use a default name
+   627→    const projectName = (description.value ?? 'project').toLocaleLowerCase().split(' ').join('_');
+   628→
+   629→    // Generate a simple 6-character hash based on the current timestamp
+   630→    const timestampHash = Date.now().toString(36).slice(-6);
+   631→    const uniqueProjectName = `${projectName}_${timestampHash}`;
+   632→
+   633→    for (const [filePath, dirent] of Object.entries(files)) {
+   634→      if (dirent?.type === 'file' && !dirent.isBinary) {
+   635→        const relativePath = extractRelativePath(filePath);
+   636→
+   637→        // split the path into segments
+   638→        const pathSegments = relativePath.split('/');
+   639→
+   640→        // if there's more than one segment, we need to create folders
+   641→        if (pathSegments.length > 1) {
+   642→          let currentFolder = zip;
+   643→
+   644→          for (let i = 0; i < pathSegments.length - 1; i++) {
+   645→            currentFolder = currentFolder.folder(pathSegments[i])!;
+   646→          }
+   647→          currentFolder.file(pathSegments[pathSegments.length - 1], dirent.content);
+   648→        } else {
+   649→          // if there's only one segment, it's a file in the root
+   650→          zip.file(relativePath, dirent.content);
+   651→        }
+   652→      }
+   653→    }
+   654→
+   655→    // Generate the zip file and save it
+   656→    const content = await zip.generateAsync({ type: 'blob' });
+   657→    saveAs(content, `${uniqueProjectName}.zip`);
+   658→  }
+   659→
+   660→  /**
+   661→   * Export the current project as a ready-to-run Windows desktop application.
+   662→   *
+   663→   * Produces a ZIP containing the user's project files wrapped in an Electron
+   664→   * shell (electron/main.cjs, package.json, run-windows.bat, README). The user
+   665→   * unzips on Windows, double-clicks run-windows.bat, and the project opens as
+   666→   * a native desktop window. See app/lib/utils/export-desktop.ts for details.
+   667→   */
+   668→  async exportWindowsApp() {
+   669→    const files = this.files.get();
+   670→    const { buildWindowsPackageZip } = await import('~/lib/utils/export-desktop');
+   671→    const { blob, fileName } = await buildWindowsPackageZip(files, description.value);
+   672→    saveAs(blob, fileName);
+   673→  }
+   674→
+   675→  async syncFiles(targetHandle: FileSystemDirectoryHandle) {
+   676→    const files = this.files.get();
+   677→    const syncedFiles = [];
+   678→
+   679→    for (const [filePath, dirent] of Object.entries(files)) {
+   680→      if (dirent?.type === 'file' && !dirent.isBinary) {
+   681→        const relativePath = extractRelativePath(filePath);
+   682→        const pathSegments = relativePath.split('/');
+   683→        let currentHandle = targetHandle;
+   684→
+   685→        for (let i = 0; i < pathSegments.length - 1; i++) {
+   686→          currentHandle = await currentHandle.getDirectoryHandle(pathSegments[i], { create: true });
+   687→        }
+   688→
+   689→        // create or get the file
+   690→        const fileHandle = await currentHandle.getFileHandle(pathSegments[pathSegments.length - 1], {
+   691→          create: true,
+   692→        });
+   693→
+   694→        // write the file content
+   695→        const writable = await fileHandle.createWritable();
+   696→        await writable.write(dirent.content);
+   697→        await writable.close();
+   698→
+   699→        syncedFiles.push(relativePath);
+   700→      }
+   701→    }
+   702→
+   703→    return syncedFiles;
+   704→  }
+   705→
+   706→  async pushToRepository(
+   707→    provider: 'github' | 'gitlab',
+   708→    repoName: string,
+   709→    commitMessage?: string,
+   710→    username?: string,
+   711→    token?: string,
+   712→    isPrivate: boolean = false,
+   713→    branchName: string = 'main',
+   714→  ) {
+   715→    try {
+   716→      const isGitHub = provider === 'github';
+   717→      const isGitLab = provider === 'gitlab';
+   718→
+   719→      const authToken = token || Cookies.get(isGitHub ? 'githubToken' : 'gitlabToken');
+   720→      const owner = username || Cookies.get(isGitHub ? 'githubUsername' : 'gitlabUsername');
+   721→
+   722→      if (!authToken || !owner) {
+   723→        throw new Error(`${provider} token or username is not set in cookies or provided.`);
+   724→      }
+   725→
+   726→      const files = this.files.get();
+   727→
+   728→      if (!files || Object.keys(files).length === 0) {
+   729→        throw new Error('No files found to push');
+   730→      }
+   731→
+   732→      if (isGitHub) {
+   733→        // Initialize Octokit with the auth token
+   734→        const octokit = new Octokit({ auth: authToken });
+   735→
+   736→        // Check if the repository already exists before creating it
+   737→        let repo: RestEndpointMethodTypes['repos']['get']['response']['data'];
+   738→        let visibilityJustChanged = false;
+   739→
+   740→        try {
+   741→          const resp = await octokit.repos.get({ owner, repo: repoName });
+   742→          repo = resp.data;
+   743→          console.log('Repository already exists, using existing repo');
+   744→
+   745→          // Check if we need to update visibility of existing repo
+   746→          if (repo.private !== isPrivate) {
+   747→            console.log(
+   748→              `Updating repository visibility from ${repo.private ? 'private' : 'public'} to ${isPrivate ? 'private' : 'public'}`,
+   749→            );
+   750→
+   751→            try {
+   752→              // Update repository visibility using the update method
+   753→              const { data: updatedRepo } = await octokit.repos.update({
+   754→                owner,
+   755→                repo: repoName,
+   756→                private: isPrivate,
+   757→              });
+   758→
+   759→              console.log('Repository visibility updated successfully');
+   760→              repo = updatedRepo;
+   761→              visibilityJustChanged = true;
+   762→
+   763→              // Add a delay after changing visibility to allow GitHub to fully process the change
+   764→              console.log('Waiting for visibility change to propagate...');
+   765→              await new Promise((resolve) => setTimeout(resolve, 3000)); // 3 second delay
+   766→            } catch (visibilityError) {
+   767→              console.error('Failed to update repository visibility:', visibilityError);
+   768→
+   769→              // Continue with push even if visibility update fails
+   770→            }
+   771→          }
+   772→        } catch (error) {
+   773→          if (error instanceof Error && 'status' in error && error.status === 404) {
+   774→            // Repository doesn't exist, so create a new one
+   775→            console.log(`Creating new repository with private=${isPrivate}`);
+   776→
+   777→            // Create new repository with specified privacy setting
+   778→            const createRepoOptions = {
+   779→              name: repoName,
+   780→              private: isPrivate,
+   781→              auto_init: true,
+   782→            };
+   783→
+   784→            console.log('Create repo options:', createRepoOptions);
+   785→
+   786→            const { data: newRepo } = await octokit.repos.createForAuthenticatedUser(createRepoOptions);
+   787→
+   788→            console.log('Repository created:', newRepo.html_url, 'Private:', newRepo.private);
+   789→            repo = newRepo;
+   790→
+   791→            // Add a small delay after creating a repository to allow GitHub to fully initialize it
+   792→            console.log('Waiting for repository to initialize...');
+   793→            await new Promise((resolve) => setTimeout(resolve, 2000)); // 2 second delay
+   794→          } else {
+   795→            console.error('Cannot create repo:', error);
+   796→            throw error; // Some other error occurred
+   797→          }
+   798→        }
+   799→
+   800→        // Get all files
+   801→        const files = this.files.get();
+   802→
+   803→        if (!files || Object.keys(files).length === 0) {
+   804→          throw new Error('No files found to push');
+   805→        }
+   806→
+   807→        // Function to push files with retry logic
+   808→        const pushFilesToRepo = async (attempt = 1): Promise<string> => {
+   809→          const maxAttempts = 3;
+   810→
+   811→          try {
+   812→            console.log(`Pushing files to repository (attempt ${attempt}/${maxAttempts})...`);
+   813→
+   814→            // Create blobs for each file
+   815→            const blobs = await Promise.all(
+   816→              Object.entries(files).map(async ([filePath, dirent]) => {
+   817→                if (dirent?.type === 'file' && dirent.content) {
+   818→                  const { data: blob } = await octokit.git.createBlob({
+   819→                    owner: repo.owner.login,
+   820→                    repo: repo.name,
+   821→                    content: Buffer.from(dirent.content).toString('base64'),
+   822→                    encoding: 'base64',
+   823→                  });
+   824→                  return { path: extractRelativePath(filePath), sha: blob.sha };
+   825→                }
+   826→
+   827→                return null;
+   828→              }),
+   829→            );
+   830→
+   831→            const validBlobs = blobs.filter(Boolean); // Filter out any undefined blobs
+   832→
+   833→            if (validBlobs.length === 0) {
+   834→              throw new Error('No valid files to push');
+   835→            }
+   836→
+   837→            // Refresh repository reference to ensure we have the latest data
+   838→            const repoRefresh = await octokit.repos.get({ owner, repo: repoName });
+   839→            repo = repoRefresh.data;
+   840→
+   841→            // Get the latest commit SHA (assuming main branch, update dynamically if needed)
+   842→            const { data: ref } = await octokit.git.getRef({
+   843→              owner: repo.owner.login,
+   844→              repo: repo.name,
+   845→              ref: `heads/${repo.default_branch || 'main'}`, // Handle dynamic branch
+   846→            });
+   847→            const latestCommitSha = ref.object.sha;
+   848→
+   849→            // Create a new tree
+   850→            const { data: newTree } = await octokit.git.createTree({
+   851→              owner: repo.owner.login,
+   852→              repo: repo.name,
+   853→              base_tree: latestCommitSha,
+   854→              tree: validBlobs.map((blob) => ({
+   855→                path: blob!.path,
+   856→                mode: '100644',
+   857→                type: 'blob',
+   858→                sha: blob!.sha,
+   859→              })),
+   860→            });
+   861→
+   862→            // Create a new commit
+   863→            const { data: newCommit } = await octokit.git.createCommit({
+   864→              owner: repo.owner.login,
+   865→              repo: repo.name,
+   866→              message: commitMessage || 'Initial commit from your app',
+   867→              tree: newTree.sha,
+   868→              parents: [latestCommitSha],
+   869→            });
+   870→
+   871→            // Update the reference
+   872→            await octokit.git.updateRef({
+   873→              owner: repo.owner.login,
+   874→              repo: repo.name,
+   875→              ref: `heads/${repo.default_branch || 'main'}`, // Handle dynamic branch
+   876→              sha: newCommit.sha,
+   877→            });
+   878→
+   879→            console.log('Files successfully pushed to repository');
+   880→
+   881→            return repo.html_url;
+   882→          } catch (error) {
+   883→            console.error(`Error during push attempt ${attempt}:`, error);
+   884→
+   885→            // If we've just changed visibility and this is not our last attempt, wait and retry
+   886→            if ((visibilityJustChanged || attempt === 1) && attempt < maxAttempts) {
+   887→              const delayMs = attempt * 2000; // Increasing delay with each attempt
+   888→              console.log(`Waiting ${delayMs}ms before retry...`);
+   889→              await new Promise((resolve) => setTimeout(resolve, delayMs));
+   890→
+   891→              return pushFilesToRepo(attempt + 1);
+   892→            }
+   893→
+   894→            throw error; // Rethrow if we're out of attempts
+   895→          }
+   896→        };
+   897→
+   898→        // Execute the push function with retry logic
+   899→        const repoUrl = await pushFilesToRepo();
+   900→
+   901→        // Return the repository URL
+   902→        return repoUrl;
+   903→      }
+   904→
+   905→      if (isGitLab) {
+   906→        const { GitLabApiService: gitLabApiServiceClass } = await import('~/lib/services/gitlabApiService');
+   907→        const gitLabApiService = new gitLabApiServiceClass(authToken, 'https://gitlab.com');
+   908→
+   909→        // Check or create repo
+   910→        let repo = await gitLabApiService.getProject(owner, repoName);
+   911→
+   912→        if (!repo) {
+   913→          repo = await gitLabApiService.createProject(repoName, isPrivate);
+   914→          await new Promise((r) => setTimeout(r, 2000)); // Wait for repo initialization
+   915→        }
+   916→
+   917→        // Check if branch exists, create if not
+   918→        const branchRes = await gitLabApiService.getFile(repo.id, 'README.md', branchName).catch(() => null);
+   919→
+   920→        if (!branchRes || !branchRes.ok) {
+   921→          // Create branch from default
+   922→          await gitLabApiService.createBranch(repo.id, branchName, repo.default_branch);
+   923→          await new Promise((r) => setTimeout(r, 1000));
+   924→        }
+   925→
+   926→        const actions = Object.entries(files).reduce(
+   927→          (acc, [filePath, dirent]) => {
+   928→            if (dirent?.type === 'file' && dirent.content) {
+   929→              acc.push({
+   930→                action: 'create',
+   931→                file_path: extractRelativePath(filePath),
+   932→                content: dirent.content,
+   933→              });
+   934→            }
+   935→
+   936→            return acc;
+   937→          },
+   938→          [] as { action: 'create' | 'update'; file_path: string; content: string }[],
+   939→        );
+   940→
+   941→        // Check which files exist and update action accordingly
+   942→        for (const action of actions) {
+   943→          const fileCheck = await gitLabApiService.getFile(repo.id, action.file_path, branchName);
+   944→
+   945→          if (fileCheck.ok) {
+   946→            action.action = 'update';
+   947→          }
+   948→        }
+   949→
+   950→        // Commit all files
+   951→        await gitLabApiService.commitFiles(repo.id, {
+   952→          branch: branchName,
+   953→          commit_message: commitMessage || 'Commit multiple files',
+   954→          actions,
+   955→        });
+   956→
+   957→        return repo.web_url;
+   958→      }
+   959→
+   960→      // Should not reach here since we only handle GitHub and GitLab
+   961→      throw new Error(`Unsupported provider: ${provider}`);
+   962→    } catch (error) {
+   963→      console.error('Error pushing to repository:', error);
+   964→      throw error; // Rethrow the error for further handling
+   965→    }
+   966→  }
+   967→}
+   968→
+   969→export const workbenchStore = new WorkbenchStore();
+   970→

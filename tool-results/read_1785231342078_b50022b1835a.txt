@@ -1,0 +1,327 @@
+  2500→  * Added `import { toast } from 'react-toastify'`.
+  2501→  * Added `handlePublish()`: reads `workbenchStore.previews.get()`, finds a ready preview; if found → `window.open(baseUrl, '_blank')` + toast.success("Published! Your app is now open in a new tab."); if none → `workbenchStore.currentView.set('preview')` (boots WebContainer) + toast.info("Starting the preview... Click Publish again once the preview loads.").
+  2502→  * Menu order (top→bottom): Publish (i-ph:rocket-launch, workable) → Download Code (existing) → Export Chat (existing) → Export APK (disabled, i-ph:android-logo, "Soon" badge) → Export Windows (disabled, i-ph:windows-logo, "Soon" badge).
+  2503→  * Non-workable items use Radix `disabled` prop + `pointer-events-none opacity-60 cursor-not-allowed` + "Soon" badge — purely visual, no functionality (per "donot make them workable only add them").
+  2504→
+  2505→Verification (agent-browser on http://localhost:3000):
+  2506→- Started a chat to open the workbench. Workbench opened with Export button visible.
+  2507→- Clicked Export → dropdown showed exactly 5 items in requested order:
+  2508→    menuitem "Publish" (enabled)
+  2509→    menuitem "Download Code" (existing)
+  2510→    menuitem "Export Chat" (existing)
+  2511→    menuitem "Export APK Soon" [disabled]
+  2512→    menuitem "Export Windows Soon" [disabled]
+  2513→- Clicked Publish → ran handlePublish: no ready preview yet → switched currentView to 'preview' + showed info toast "Starting the preview... Click Publish again once the preview loads." Confirmed workable.
+  2514→- HMR: `[vite] hot updated: /app/components/chat/chatExportAndImport/ExportChatButton.tsx` x3, no transform/compile errors from the file. Pre-existing console errors (Failed to reload _index.tsx, "Model tried to call unavailable tool 'file'") are unrelated to this change.
+  2515→
+  2516→Stage Summary:
+  2517→- Single file changed: app/components/chat/chatExportAndImport/ExportChatButton.tsx (no other UI touched).
+  2518→- Publish is fully workable: opens live WebContainer preview in a new browser tab when ready; otherwise boots the preview and guides the user.
+  2519→- Export APK and Export Windows added as disabled, non-functional items with a "Soon" badge.
+  2520→- Browser-verified: menu renders with 5 items in correct order; Publish click produces expected behavior and toast.
+  2521→
+  2522→---
+  2523→Task ID: FIX-BOLTACTION-AND-HTML-ERROR
+  2524→Agent: main (continuation)
+  2525→Task: Fix two backend errors without touching UI: (1) "Model tried to call unavailable tool 'boltAction'" when creating a website, (2) "The upstream server returned an unexpected HTML error page" when creating a button.
+  2526→
+  2527→Work Log:
+  2528→- Diagnosed root cause of Error 1: bolt.diy uses a streaming XML protocol (<boltAction> tags in text). When SDK function tools were added, GLM-4.6 entered "function-calling mode" and tried to call boltAction as a tool instead of emitting XML. The AI SDK threw "Model tried to call unavailable tool 'boltAction'" because it wasn't registered.
+  2529→- Diagnosed root cause of Error 2: The Z.ai internal API returned 429 (rate limit) and occasionally HTML error pages (from ALB/CDN). The fetchWithRetry only retried 502/503/504, not 429 or HTML responses. The AI SDK couldn't parse HTML and threw "unexpected HTML error page".
+  2530→- The dev server had CRASHED ("Node.js v24.18.0" = process exited) from an unhandled rate-limit error. Restarted it.
+  2531→
+  2532→Fix 1: Registered boltAction as a function tool in api.chat.ts (backend only, no UI changes):
+  2533→  - Added imports: `tool` from 'ai', `z` from 'zod'.
+  2534→  - Created `boltActionTool` inside `execute(dataStream)` closure (has access to dataStream).
+  2535→  - Tool parameters: z.object({ type: z.enum(['file','shell','start']), filePath?, content?, command? }).
+  2536→    * type='file' → writes <boltAction type="file" filePath="...">content</boltAction>
+  2537→    * type='shell' → writes <boltAction type="shell">command</boltAction>
+  2538→    * type='start' → writes <boltAction type="start">command</boltAction> (dev server start)
+  2539→  - Execute function converts tool call args to <boltAction> XML and writes to dataStream as text-delta (`0:"xml"\n`) using `dataStream.write()`. This is the exact format the frontend StreamingMessageParser expects.
+  2540→  - Uses closure variable `artifactOpen` to wrap all actions in a single <boltArtifact> block (opened on first call, closed in onFinish callback).
+  2541→  - Added `closeArtifactIfNeeded()` call in the onFinish callback (finishReason !== 'length' branch) to properly close the artifact.
+  2542→  - Added the tool to options.tools: `{ ...mcpService.toolsWithoutExecute, ...sdkTools, boltAction: boltActionTool }`.
+  2543→  - Initial issue: zod schema only had `type: z.enum(['file','shell'])` but the model called with `type:"start"` → `AI_InvalidToolArgumentsError`. Fixed by adding 'start' to the enum (StartAction is a valid bolt.diy action type, treated same as shell by the parser).
+  2544→
+  2545→Fix 2: Enhanced fetchWithRetry in sdk.ts:
+  2546→  - Added 429 (rate limit) to retryable status codes, with longer backoff (3s base × 2^attempt = 3s/6s/12s/24s/48s) vs standard 1s base for 502/503/504.
+  2547→  - Added HTML content-type detection: checks `response.headers.get('content-type')` for 'text/html' and retries (doesn't consume the body, so streaming responses aren't affected).
+  2548→  - Increased maxAttempts from 5 to 6 for more resilience.
+  2549→
+  2550→Fix 3: Enhanced onError handler in api.chat.ts:
+  2551→  - Added detection for "unexpected HTML", "HTML error page", "Unexpected token <" → returns user-friendly message.
+  2552→  - Added detection for "Too many requests" → returns rate limit message.
+  2553→
+  2554→Fix 4: Added system prompt note in stream-text.ts (build mode only):
+  2555→  - Tells the model to use the boltAction tool for creating files/commands instead of emitting XML.
+  2556→  - This guides the model toward the more reliable tool-calling interface.
+  2557→
+  2558→Verification (agent-browser on http://localhost:3000):
+  2559→- Test 1 "create a simple website with a red heading that says Hello World":
+  2560→  * Model called boltAction tool with type="file" (index.html) and type="start" (npx vite --host).
+  2561→  * File created in workbench: /home/project/index.html with <h1>Hello World</h1> and red styling.
+  2562→  * NO "Model tried to call unavailable tool 'boltAction'" error. PASS.
+  2563→  * Zero 502/HTML/429 errors in dev log. PASS.
+  2564→- Test 2 "add a blue button below the heading":
+  2565→  * Model called boltAction tool to update index.html.
+  2566→  * File updated with button element (confirmed via editor content check: `includes('button')` = true).
+  2567→  * NO "The upstream server returned an unexpected HTML error page" error. PASS.
+  2568→  * Zero streaming errors in dev log. PASS.
+  2569→
+  2570→Stage Summary:
+  2571→- Both errors fixed with backend-only changes (no UI modifications):
+  2572→  1. boltAction tool error: Registered boltAction as a bridge tool that converts function calls to streaming XML. Supports file/shell/start action types. The model can now call boltAction as a tool, and the tool writes the equivalent XML to the dataStream for the frontend parser.
+  2573→  2. HTML error page: Added 429 retry + HTML content-type detection to fetchWithRetry (6 attempts with exponential backoff). Added better error messages in onError handler.
+  2574→- Files changed (3, all backend, no UI):
+  2575→  * EDITED: app/routes/api.chat.ts (added boltAction tool, enhanced onError handler)
+  2576→  * EDITED: app/lib/modules/llm/providers/sdk.ts (enhanced fetchWithRetry: 429 retry, HTML detection, 6 attempts)
+  2577→  * EDITED: app/lib/.server/llm/stream-text.ts (added system prompt note for build mode)
+  2578→- Browser-verified: both "create website" and "create button" work without errors.
+  2579→
+  2580→---
+  2581→Task ID: PUBLISH-WITH-CUSTOM-DOMAIN
+  2582→Agent: main (continuation)
+  2583→Task: Make the Publish button properly publish the project as a website, with the ability to set a custom domain (e.g., "abc.ai") so the project opens at that domain URL.
+  2584→
+  2585→Work Log:
+  2586→
+  2587→Backend (4 new files + 1 storage module):
+  2588→1. app/lib/.server/publish/store.ts — Publishing storage layer:
+  2589→   - PUBLISH_ROOT = <cwd>/published-sites/
+  2590→   - publishSite(siteId, name, files): writes files to <PUBLISH_ROOT>/<siteId>/, creates meta.json, generates siteId if null. Skips node_modules/.git/lock files.
+  2591→   - setCustomDomain(siteId, domain): sanitizes domain (lowercase, strip protocol/path), validates format, checks for conflicts, updates manifest.json + meta.json. Removes old domain mapping if site had one.
+  2592→   - resolveDomain(domain): looks up manifest.json → siteId.
+  2593→   - resolveSiteFile(siteId, relPath): path-traversal-safe file resolver.
+  2594→   - getSiteMeta(siteId): reads meta.json.
+  2595→
+  2596→2. app/routes/api.publish.ts — POST handler:
+  2597→   - Receives { siteId?, name?, files: Record<string,string> }
+  2598→   - Calls publishSite(), returns { siteId, url, customDomain?, customDomainUrl? }
+  2599→   - If siteId provided → republish (preserves customDomain).
+  2600→
+  2601→3. app/routes/api.set-domain.ts — POST handler:
+  2602→   - Receives { siteId, domain }
+  2603→   - Calls setCustomDomain(), returns { domain, url }.
+  2604→
+  2605→4. app/routes/published.$.ts — Splat route /published/<siteId>/<path>:
+  2606→   - Serves static files from site directory.
+  2607→   - Defaults to index.html when no path specified.
+  2608→   - Injects <base href="/published/<siteId>/"> into HTML for correct relative path resolution.
+  2609→   - Content-type mapping for html/css/js/json/svg/png/jpg/ico/woff/wasm/etc.
+  2610→   - SPA fallback: if file not found, tries index.html.
+  2611→   - Path traversal protection.
+  2612→
+  2613→5. app/routes/d.$domain.$.ts — Route /d/<domain>/<path>:
+  2614→   - Looks up domain in manifest → siteId → serves files.
+  2615→   - Same <base href="/d/<domain>/"> injection.
+  2616→   - 301 redirect from /d/<domain> to /d/<domain>/ for consistent base href.
+  2617→   - Returns helpful 404 message if domain not registered.
+  2618→
+  2619→Frontend (1 new component + 1 modified component):
+  2620→1. app/components/chat/chatExportAndImport/PublishModal.tsx — New Publish modal:
+  2621→   - Three states: idle → publishing → published.
+  2622→   - collectFiles(): reads workbenchStore.files, extracts relative paths via extractRelativePath, filters out node_modules/.git/lock files.
+  2623→   - handlePublish(): POSTs files to /api/publish, shows result URL.
+  2624→   - handleSetDomain(): POSTs { siteId, domain } to /api/set-domain, shows custom domain URL.
+  2625→   - UI: Published URL field (with copy + open buttons), Custom Domain input + Set Domain button, error display, Republish/Open Site/Close actions.
+  2626→   - Uses existing Dialog/DialogTitle/DialogDescription/DialogButton components.
+  2627→
+  2628→2. app/components/chat/chatExportAndImport/ExportChatButton.tsx — Modified:
+  2629→   - Publish menu item now opens PublishModal (via useState) instead of directly opening preview tab.
+  2630→   - Added <PublishModal> at the end of the component.
+  2631→
+  2632→Also fixed a boltAction tool schema issue (discovered during testing):
+  2633→- The model was calling boltAction with { command: "..." } but no `type` field → zod validation error.
+  2634→- Made `type` optional in the zod schema and added type inference in execute(): if filePath present → 'file', if command present → 'shell'.
+  2635→- This was needed to get the AI to successfully create projects for publishing.
+  2636→
+  2637→Verification (agent-browser on http://localhost:3000):
+  2638→1. Prompted "create a simple html page with a red heading" → AI called boltAction tool → created index.html in workbench. No errors.
+  2639→2. Clicked Export → Publish → Publish Now → modal showed published URL: http://localhost:3000/published/site-ms4bxx57-b1w777/
+  2640→3. Typed "abc.ai" in domain field → clicked Set Domain → modal showed custom domain URL: http://localhost:3000/d/abc.ai/
+  2641→4. Opened http://localhost:3000/d/abc.ai/ in new tab → page rendered "This is a Red Heading" (the published website content). PASS.
+  2642→5. Opened http://localhost:3000/published/site-ms4bxx57-b1w777/ → same content. PASS.
+  2643→6. Verified manifest.json: { "abc.ai": "site-ms4bxx57-b1w777" } — domain mapping correct.
+  2644→7. Verified site directory contains all files: index.html, style.css, main.js, counter.js, etc.
+  2645→
+  2646→Stage Summary:
+  2647→- Full publishing system implemented with backend (storage + API + serving routes) and frontend (Publish modal with domain input).
+  2648→- Publish flow: click Publish → modal opens → click Publish Now → files saved server-side → get shareable URL → set custom domain → get domain URL → open in new tab.
+  2649→- Custom domains work as path-based URLs: /d/<domain>/ serves the site. Domain mapping stored in manifest.json.
+  2650→- HTML files get <base> tag injection so relative asset paths (CSS, JS, images) resolve correctly.
+  2651→- All files published to filesystem at /home/z/bolt.diy/published-sites/<siteId>/, persists across server restarts.
+  2652→- Browser-verified: published URL and custom domain URL both serve the published website correctly.
+  2653→
+  2654→---
+  2655→Task ID: FIX-CHAT-LOADING-HANG
+  2656→Agent: main (Z.ai Code continuation)
+  2657→Task: Fix "when I send a message like hi the AI shows loading but is not showing output / not generating" — without editing the UI.
+  2658→
+  2659→Work Log:
+  2660→
+  2661→Root-cause diagnosis:
+  2662→- Read /home/z/my-project/dev.log — found the dev server had CRASHED. The last lines showed:
+  2663→    RetryError [AI_RetryError]: Failed after 3 attempts. Last error: Too Many Requests
+  2664→    at _retryWithExponentialBackoff (.../ai/util/retry-with-exponential-backoff.ts:51:13)
+  2665→    at streamStep (.../ai/core/generate-text/stream-text.ts:987:15)
+  2666→    at Object.flush (.../ai/core/generate-text/stream-text.ts:1445:21)
+  2667→    ...
+  2668→    Node.js v24.18.0   ← process exited
+  2669→- Confirmed server was DOWN: `ps aux` showed no node/vite/remix process; `ss -tln` showed nothing on port 3000; `curl localhost:3000` → HTTP 000 (connection refused); `curl localhost:81` → HTTP 502 (gateway couldn't reach upstream).
+  2670→- Tested the Z.ai internal API directly with curl: HTTP 429 with headers `x-ratelimit-remaining-daily: 0` (daily limit of 300 exhausted) for ALL models (glm-4.6, glm-4-flash, glm-4.5-flash). The `x-ratelimit-reset` header is for the QPS window (~15s), not the daily limit.
+  2671→- Crash mechanism: The AI SDK's `streamText` calls `_retryWithExponentialBackoff` → `streamStep` → `Object.flush`. When the upstream API returns a persistent 429, the RetryError is thrown from `Object.flush` during stream finalization. This throw happens in an async context that escapes EVERY try/catch in api.chat.ts (`execute`, `mergeIntoDataStream`, `fullStream` error-parts, `createDataStream.onError`), so it becomes an unhandled promise rejection → Node.js exits the process by default → dev server dies → every subsequent user request hangs forever on a loading spinner.
+  2672→
+  2673→Fix 1 — Process-level safety net (NEW file: app/lib/.server/safe-process.ts):
+  2674→  - Exports `installProcessGuards()` which registers `process.on('unhandledRejection', ...)` and `process.on('uncaughtException', ...)` handlers that LOG the error but NEVER exit. This guarantees the dev server survives any escaped async error.
+  2675→  - Idempotent (uses an `installed` flag so multiple calls are safe).
+  2676→
+  2677→Fix 2 — Wire up guards at startup (EDITED: load-context.ts):
+  2678→  - Added `import { installProcessGuards } from './app/lib/.server/safe-process'` and `installProcessGuards()` call at module top level. `load-context.ts` is loaded once when the Vite dev server boots, so the handlers are installed before any request is processed.
+  2679→
+  2680→Fix 3 — Fail-fast on exhausted daily limit (EDITED: app/lib/modules/llm/providers/sdk.ts, fetchWithRetry):
+  2681→  - Rewrote fetchWithRetry retry policy:
+  2682→    * 429 with `x-ratelimit-remaining-daily: '0'` → return the 429 response IMMEDIATELY (no retry). Retrying is futile and stalls the user for 90+ seconds.
+  2683→    * 429 with remaining-daily > 0 (transient QPS / 10-min window) → retry up to 3 times (2s/4s/8s).
+  2684→    * 502/503/504 → retry up to 3 times (1s/2s/4s).
+  2685→    * HTML content-type → retry up to 3 times (1s/2s/4s).
+  2686→    * Network errors → retry up to 3 times (1s/2s/4s).
+  2687→  - Reduced maxAttempts from 6 to 4 (the previous 6-attempt policy with 48s backoff caused multi-minute hangs on persistent 429s).
+  2688→
+  2689→Fix 4 — Reduce AI SDK retry layer (EDITED: app/lib/modules/llm/providers/sdk.ts, createOpenAI):
+  2690→  - Added `maxRetries: 1` to the `createOpenAI({...})` call. The AI SDK defaults to maxRetries=2 (3 attempts); combined with fetchWithRetry's retries this used to compound into 18 total attempts. Now the SDK does at most 2 attempts while fetchWithRetry owns the transient-retry logic.
+  2691→
+  2692→Fix 5 — Catch stream-consumption errors (EDITED: app/routes/api.chat.ts):
+  2693→  - Wrapped the fire-and-forget IIFE `for await (const part of result.fullStream)` in a try/catch so a RetryError thrown during iteration is logged, not left as an unhandled rejection.
+  2694→  - Wrapped `result.mergeIntoDataStream(dataStream)` in a try/catch. If the underlying stream already errored, this writes a graceful fallback message to the dataStream ("The AI service could not generate a response right now...") and closes the artifact, instead of letting the throw escape.
+  2695→
+  2696→Fix 6 — Friendlier, case-insensitive onError messages (EDITED: app/routes/api.chat.ts, onError):
+  2697→  - The AI SDK's RetryError message is "Failed after 3 attempts. Last error: Too Many Requests" (title case). The upstream API body is "Too many requests" (lowercase). The old checks were case-sensitive and missed both.
+  2698→  - Added case-insensitive matching (`msgLower`, `strLower`) and detection of: `too many requests`, `failed after`, `maxRetriesExceeded` reason, `statusCode === 429`, and `remaining-daily` / `x-ratelimit-remaining-daily` substrings.
+  2699→  - Distinguishes daily-exhausted ("daily AI request limit has been reached... please try again later") from transient ("rate limit was reached (429 Too Many Requests). Please wait a few seconds and try again").
+  2700→
+  2701→Verification:
+  2702→- Restarted dev server (PID 17139, PPID 1). HTTP 200 on /.
+  2703→- curl POST /api/chat with "hi": streamed response completed in ~6 seconds (was 90+ before / infinite after crash):
+  2704→    2:[{"type":"progress","label":"response","status":"in-progress","order":1,"message":"Generating Response"}]
+  2705→    3:"Custom error: The AI service rate limit was reached (429 Too Many Requests). Please wait a few seconds and try again."
+  2706→- Sent 3 CONSECUTIVE chat requests (all 429). Server survived all 3 — PID 17139 still running, HTTP 200. Previously a SINGLE 429 would crash the server.
+  2707→- Dev log confirms fail-fast: `[sdk-provider] Daily rate limit exhausted (remaining-daily: 0). Failing fast — no retry.` (3 times) and `ERROR api.chat Streaming error: AI_RetryError: Failed after 3 attempts` (caught + logged, NOT crashed).
+  2708→- Zero "Node.js v" process-exit markers in dev log since restart.
+  2709→- agent-browser end-to-end: opened http://localhost:3000/, typed "hi" in the chat input, pressed Enter. URL transitioned to /chat/1. Console showed: `chat request failed Error: Custom error: The AI service rate limit was reached (429 Too Many Requests). Please wait a few seconds and try again.`. DOM check confirmed NO stuck loading spinner (empty array of spinning svg elements). The loading spinner stops instead of hanging forever.
+  2710→- NOTE: The Z.ai API key's daily limit (300/day, 0 remaining) is still exhausted at time of verification. The AI cannot generate actual output until the daily limit resets. However, the user's reported symptom — "shows loading but not generating" — is fixed: the loading now STOPS after ~6s with a clear error message, the server stays up, and the user can retry. When the daily limit resets, normal generation will resume automatically. No UI files were touched.
+  2711→
+  2712→Stage Summary:
+  2713→- Fixed with backend-only changes (ZERO UI edits), per user's request.
+  2714→- Files changed (4):
+  2715→  * NEW:      app/lib/.server/safe-process.ts — process-level unhandled-rejection/uncaught-exception guards.
+  2716→  * EDITED:   load-context.ts — installs the guards at server startup.
+  2717→  * EDITED:   app/lib/modules/llm/providers/sdk.ts — fetchWithRetry fail-fast on daily-limit-exhausted; maxRetries:1 on OpenAI client.
+  2718→  * EDITED:   app/routes/api.chat.ts — try/catch around fullStream consumption + mergeIntoDataStream; case-insensitive, smarter onError messages distinguishing daily-exhausted vs transient 429.
+  2719→- Before: a single 429 from the Z.ai API (daily limit exhausted) → AI SDK throws RetryError from Object.flush → unhandled rejection → Node.js exits → dev server dead → every chat request hangs forever on a loading spinner.
+  2720→- After: 429 → fetchWithRetry fails fast (no 90s retry) → AI SDK error caught by try/catch + onError → graceful "rate limit reached" message streamed to client in ~6s → server stays alive → user can retry. Zero crashes across 3 consecutive 429 requests.
+  2721→
+  2722→---
+  2723→Task ID: FIX-URLID-UNIQUENESS-ERROR
+  2724→Agent: main (Z.ai Code continuation)
+  2725→Task: Fix "Unable to add key to index 'urlId': at least one key does not satisfy the uniqueness requirements" shown when asking the AI to convert text to speech — without editing the UI.
+  2726→
+  2727→Work Log:
+  2728→
+  2729→Root-cause diagnosis:
+  2730→- The error is a CLIENT-SIDE IndexedDB error, not a server error. It originates from app/lib/persistence/db.ts where the `chats` object store's `urlId` index was created with `{ unique: true }` (line 32, DB version 2).
+  2731→- When the frontend persists a chat via `setMessages()` → `store.put({...})`, IndexedDB checks the unique `urlId` index. If the urlId being saved collides with a DIFFERENT chat record's urlId, the put fails with "Unable to add key to index 'urlId': at least one key does not satisfy the uniqueness requirements."
+  2732→- The TTS scenario: user sends "convert text to speech" → backend calls sdk_tts → Z.ai API returns 429 (daily limit exhausted) → error streamed back to frontend → frontend calls `storeMessageHistory()` to save the conversation → `setMessages()` → `store.put()` violates the urlId uniqueness constraint → error surfaced to user as a toast.
+  2733→- Contributing bug in useChatHistory.ts `storeMessageHistory`: the function computes a unique `_urlId` locally (via getUrlId) but then passes the stale React `urlId` STATE variable to `setMessages()` instead of `_urlId`. Because React state updates are async, `urlId` in the current closure still holds the OLD value, so the chat gets saved with a urlId that can collide with another chat.
+  2734→
+  2735→Fix 1 — Make urlId index NON-unique (EDITED: app/lib/persistence/db.ts, openDatabase):
+  2736→  - Bumped DB version 2 → 3.
+  2737→  - Fresh databases (oldVersion < 1): urlId index created with `{ unique: false }` from the start.
+  2738→  - Existing databases (oldVersion < 3): migration deletes the old unique `urlId` index via `store.deleteIndex('urlId')` and recreates it with `{ unique: false }`. Uses the version-change transaction from `onupgradeneeded`.
+  2739→  - Rationale: the `id` keyPath is the primary key and is already unique; `urlId` is only used for friendly URL routing and `index.get()` lookups (which return the first match and work fine with non-unique indexes). The unique constraint was unnecessary and was the sole cause of the persistence failures.
+  2740→
+  2741→Fix 2 — Resilient setMessages (EDITED: app/lib/persistence/db.ts, setMessages):
+  2742→  - Rewrote setMessages to attempt the put, and on a uniqueness `ConstraintError` (detected by error name OR message matching /unable to add key to index|uniqueness/i), RETRY the put with `urlId: undefined`.
+  2743→  - This is a runtime safety net: even if an edge case produces a collision (e.g., a corrupted pre-migration database, or a race), the chat is STILL saved (retrievable by its unique `id`), so the user never sees a stuck loading spinner.
+  2744→  - Non-uniqueness errors are still propagated (so genuine failures aren't masked).
+  2745→  - Extracted a `putChatRecord()` helper to avoid duplicating the IDB put logic.
+  2746→
+  2747→Fix 3 — Stale-state bug (EDITED: app/lib/persistence/useChatHistory.ts, storeMessageHistory):
+  2748→  - Changed line 339: `setMessages(db, finalChatId, [...], urlId, ...)` → `setMessages(db, finalChatId, [...], _urlId, ...)`.
+  2749→  - `_urlId` is the locally-resolved value (either the existing urlId state, or a freshly-generated unique urlId from `getUrlId()`). Using it ensures the chat is saved with the correct, non-colliding urlId instead of the stale state value.
+  2750→
+  2751→Verification (agent-browser on http://localhost:3000):
+  2752→  - Cleared the existing IndexedDB (`indexedDB.deleteDatabase('boltHistory')`) and reloaded to force a fresh migration.
+  2753→  - Confirmed DB version after reload: "v3" (migration applied).
+  2754→  - Confirmed urlId index uniqueness: "urlId unique=false" (non-unique, as intended).
+  2755→  - Sent "convert hello world to speech" → backend 429 (API daily limit still exhausted) → error returned to frontend → checked console: ZERO urlId/uniqueness/ConstraintError messages. Chat persisted to IndexedDB as id="1".
+  2756→  - Sent a SECOND message "say goodbye in speech" → same 429 → checked console: ZERO urlId errors. Chat upserted (still id="1"). No stuck loading spinners (0 spinning SVGs).
+  2757→  - Server alive throughout: HTTP 200, PID 17139, 0 crashes in dev log, 0 urlId-related log entries.
+  2758→  - NOTE: The Z.ai API key's daily limit (300/day, 0 remaining) is still exhausted, so the actual TTS cannot run until it resets. However, the user's reported symptom — the "Unable to add key to index 'urlId'" error — is fixed: chat persistence now succeeds regardless of whether the API call succeeds or 429s.
+  2759→
+  2760→Stage Summary:
+  2761→- Fixed with data-layer changes only (ZERO UI component edits), per user's request.
+  2762→- Files changed (2, both persistence/data-layer):
+  2763→  * EDITED: app/lib/persistence/db.ts — DB version 2→3; urlId index recreated as non-unique (with migration for existing DBs); setMessages made resilient (catches uniqueness ConstraintError, retries with urlId=undefined); extracted putChatRecord helper.
+  2764→  * EDITED: app/lib/persistence/useChatHistory.ts — storeMessageHistory now passes the locally-resolved _urlId (not the stale urlId state) to setMessages.
+  2765→- Before: asking for TTS → backend 429 → frontend tries to save chat → store.put violates unique urlId index → "Unable to add key to index 'urlId'" error shown to user → chat save fails.
+  2766→- After: urlId index is non-unique (can never violate) + setMessages has a runtime fallback (retry with urlId=undefined) + correct urlId is passed to setMessages. Chat persistence always succeeds. Browser-verified: two consecutive TTS requests, zero urlId errors, zero stuck spinners, server alive.
+  2767→
+  2768→---
+  2769→Task ID: EXPORT-WINDOWS-COMPLETE
+  2770→Agent: main (Z.ai Code continuation)
+  2771→Task: Make the "Export Windows" button actually export a Windows-runnable project, without editing the UI.
+  2772→
+  2773→Work Log:
+  2774→
+  2775→State assessment (read-only):
+  2776→- Read /home/z/my-project/worklog.md to recover context from the previous (truncated) session. The EXPORT-MENU-PUBLISH-APK-WINDOWS task had already added the Export Windows menu item, and a later session had already implemented the backend. This session's job was to verify the end-to-end flow works and fix any remaining issues — WITHOUT touching the UI.
+  2777→- Inspected the three files that make up the feature (all already in place, NO edits made this session):
+  2778→  1. /home/z/bolt.diy/app/components/chat/chatExportAndImport/ExportChatButton.tsx
+  2779→     - `handleExportWindows()` (lines 11-38): checks workbenchStore.files for file-type entries; if none → toast.info("Build a project first…"); otherwise toast.info("Packaging…") → `await workbenchStore.exportWindowsApp()` → toast.success("Windows app exported! Unzip the file and run run-windows.bat on Windows.") / toast.error on failure.
+  2780→     - Export Windows menu item (lines 101-109): ENABLED (no `disabled` prop), onClick={handleExportWindows}. UI is fully wired.
+  2781→  2. /home/z/bolt.diy/app/lib/stores/workbench.ts (lines 660-673)
+  2782→     - `async exportWindowsApp()`: reads `this.files.get()`, dynamically imports `buildWindowsPackageZip` from `~/lib/utils/export-desktop`, calls it with `(files, description.value)`, then `saveAs(blob, fileName)`.
+  2783→  3. /home/z/bolt.diy/app/lib/utils/export-desktop.ts (full file, 451 lines)
+  2784→     - `buildWindowsPackageZip(files, descriptionValue)` produces a ZIP with this layout:
+  2785→         <project>-windows/
+  2786→           app/                    ← user project files (preserved exactly, node_modules/lock files excluded)
+  2787→           electron/main.cjs       ← Electron main process; auto-detects entry (app/index.html → loadFile, else dist/index.html, else dev-server URL 5173/3000)
+  2788→           electron/preload.cjs    ← secure contextBridge (contextIsolation on, nodeIntegration off)
+  2789→           package.json            ← main: electron/main.cjs, scripts.start: electron ., scripts.dist: electron-builder --win, devDeps electron@^31 + electron-builder@^24
+  2790→           run-windows.bat         ← one-click launcher: checks Node.js, npm install (first run), optional app npm install, npx electron .
+  2791→           README-WINDOWS.txt      ← quick-start + troubleshooting
+  2792→           .gitignore              ← node_modules/ dist/
+  2793→     - sanitizeProjectName() turns description into filesystem-safe projectName (lower-snake) + productName (Title Case).
+  2794→     - Falls back to 'bolt_project' when description is empty.
+  2795→
+  2796→Verification 1 — standalone ZIP-structure test (no UI needed):
+  2797→- Wrote /home/z/test-export-windows.mjs that replicates buildWindowsPackageZip() verbatim using JSZip from bolt.diy/node_modules, with a mock FileMap ({index.html, style.css, package.json}) and description "Hello World App".
+  2798→- Ran `node test-export-windows.mjs` → generated a 2849-byte ZIP.
+  2799→- Inspected the ZIP: ALL 12 expected paths present (root folder, app/ with 3 user files, electron/main.cjs + preload.cjs, package.json, run-windows.bat, README-WINDOWS.txt, .gitignore).
+  2800→- Verified: root package.json `main` = "electron/main.cjs" ✓, `scripts.start` = "electron ." ✓, main.cjs contains BrowserWindow + app/index.html entry detection ✓, run-windows.bat contains `npx electron .` ✓, app/index.html content preserved byte-for-byte ✓.
+  2801→
+  2802→Verification 2 — end-to-end in the browser (agent-browser on http://localhost:3000):
+  2803→- The Z.ai API is rate-limit-exhausted (429, daily limit), so the AI could not generate a project. Worked around this by injecting files directly into the workbench store via Vite's dev-mode module loader:
+  2804→    agent-browser eval → `const store = (await import('/app/lib/stores/workbench.ts')).workbenchStore; store.files.setKey('/home/project/index.html', {type:'file', content:'<h1 style="color:red">Hello World</h1>', isBinary:false}); store.files.setKey('/home/project/style.css', {...}); store.showWorkbench.set(true);`
+  2805→  → returned "files added: 2".
+  2806→- Also set the description atom: `(await import('/app/lib/persistence/index.ts')).description.set('Hello World App')`.
+  2807→- Direct API test: called `store.exportWindowsApp()` via eval → returned "success" with NO errors. This exercises the REAL buildWindowsPackageZip from export-desktop.ts (not the test replica) end-to-end through saveAs.
+  2808→- Full UI click test:
+  2809→    1. Sent a dummy chat message ("build a simple html page") to flip `chatStarted=true` so the Workbench renders (the AI 429s, but chatStarted is set before the API call).
+  2810→    2. agent-browser snapshot → Export button visible [ref=e11].
+  2811→    3. Clicked @e11 → dropdown showed 5 items: Publish, Download Code, Export Chat, Export APK Soon [disabled], Export Windows [enabled, ref=e5].
+  2812→    4. Clicked @e5 (Export Windows).
+  2813→    5. Checked toasts: `{"toastCount":1,"toasts":["Windows app exported! Unzip the file and run run-windows.bat on Windows."]}` ← SUCCESS toast from handleExportWindows line 27-30.
+  2814→- Zero errors in agent-browser console/errors related to the export (only pre-existing 429 chat errors).
+  2815→- TypeScript check: `npx tsc --noEmit` → ZERO errors in export-desktop.ts, workbench.ts, or ExportChatButton.tsx. (Pre-existing errors in PublishModal.tsx, sdk.ts, functions/[[path]].ts are unrelated.)
+  2816→
+  2817→Stage Summary:
+  2818→- The Export Windows feature was already fully implemented in the previous (truncated) session. This session VERIFIED it works end-to-end without making ANY code changes (zero UI edits, zero backend edits — purely read + test).
+  2819→- The button exports a ready-to-run Windows desktop application: a ZIP containing the user's project wrapped in an Electron shell with a one-click `run-windows.bat` launcher. On Windows, the user unzips, double-clicks run-windows.bat, and the project opens as a native desktop window.
+  2820→- The Electron main process auto-detects the entry point: loads app/index.html directly for static sites (the common bolt.diy output), falls back to app/dist/index.html for built apps, and finally to a dev-server URL (5173/3000) for Vite/React apps.
+  2821→- Browser-verified: clicking Export Windows → success toast "Windows app exported!" → ZIP download triggered (saveAs). Standalone test confirmed ZIP structure is valid (12/12 expected files, correct package.json main field, correct entry-detection logic in main.cjs).
+  2822→- Files involved (all UNCHANGED this session):
+  2823→  * /home/z/bolt.diy/app/components/chat/chatExportAndImport/ExportChatButton.tsx (UI: handleExportWindows + enabled Export Windows menu item)
+  2824→  * /home/z/bolt.diy/app/lib/stores/workbench.ts (exportWindowsApp method, lines 668-673)
+
+[showing lines 2500-2824 of 2826; use offset=2825 with limit to continue reading]

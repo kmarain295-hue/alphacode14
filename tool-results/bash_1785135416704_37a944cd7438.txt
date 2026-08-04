@@ -1,0 +1,200 @@
+     1→---
+     2→Task ID: UI-SCREENSHOTS
+     3→Agent: general-purpose (UI screenshot capture)
+     4→Task: Capture bolt.diy UI screenshots in multiple states/views for understanding
+     5→
+     6→Work Log:
+     7→- Read /home/z/my-project/worklog.md (did not exist yet — this is the first entry).
+     8→- Opened http://localhost:3000/ in agent-browser; page title resolved to "Bolt".
+     9→- Set viewport to 1440x900 (desktop) and waited for `networkidle`.
+    10→- Captured full-page desktop screenshot to /tmp/ui-01-home-desktop.png.
+    11→- Ran `agent-browser snapshot -i` to enumerate interactive elements; also ran a JS eval over all buttons/anchors to collect titles/aria-labels/hrefs because several controls are icon-only (no text).
+    12→- Located the Settings button via `title="Settings"` (icon-only button in the top-right toolbar, not present in the simple interactive snapshot because it has no accessible name). Clicked it via `eval` since `find role button --name "Settings"` failed (name is empty).
+    13→- Captured settings dialog screenshot to /tmp/ui-02-settings.png. The dialog is titled "Control Panel" and shows 12 category cards. Snapshot confirmed the settings tab list (see Stage Summary).
+    14→- Closed the settings dialog with Escape, then clicked the example prompt button "Build a todo app in React using Tailwind" (ref @e21).
+    15→- Captured screenshot to /tmp/ui-03-prompt-clicked.png. The click filled the chat input and triggered the chat/workspace view (Code/Diff/Preview tabs, file browser, terminal, preview pane). A "Server Error" toast also appeared because no LLM API key is configured.
+    16→- Clicked the provider combobox (top-left, showing "AmazonBedrock") to expand the provider dropdown list. Captured screenshot to /tmp/ui-04-model-selector.png. Snapshot listed 21 provider options + a "Search providers" searchbox.
+    17→- Navigated back to http://localhost:3000/, switched viewport to 390x844 (iPhone 14 portrait), waited for networkidle, and captured the mobile home page to /tmp/ui-05-mobile.png.
+    18→- Closed the browser with `agent-browser close`.
+    19→
+    20→Stage Summary:
+    21→- Screenshots saved:
+    22→  - /tmp/ui-01-home-desktop.png — full-page desktop (1440x900) home/landing view of bolt.diy with hero, provider/model pickers, chat input, example prompts, and stack template links.
+    23→  - /tmp/ui-02-settings.png — Settings ("Control Panel") dialog with 12 category cards.
+    24→  - /tmp/ui-03-prompt-clicked.png — chat/workspace view after clicking the "Build a todo app in React using Tailwind" example prompt; shows file browser, editor tabs, terminal, and preview pane (with a "Server Error" toast because no API key is configured).
+    25→  - /tmp/ui-04-model-selector.png — provider combobox expanded, showing the searchable list of 21 AI providers.
+    26→  - /tmp/ui-05-mobile.png — responsive mobile home page at 390x844.
+    27→- Key UI elements observed:
+    28→  - Top header (banner): logo link (home), icon-only buttons for Help & Documentation, Settings (gear), and Toggle Theme (light/dark).
+    29→  - Hero: H1 "Where ideas begin" + subtitle "Bring ideas to life in seconds or get help on existing projects."
+    30→  - Provider/model row: provider combobox (default "AmazonBedrock"), model combobox ("Select model"), "Edit API Key" button, "Get API Key" button, plus a Supabase icon button.
+    31→  - Chat input box: textbox "How can Bolt help you today?" with a row of icon buttons — Design Palette, MCP Tools Available, Upload file, Fetch URL content, Enhance prompt (disabled until text entered), Start speech recognition, Model Settings, and a Supabase icon shortcut.
+    32→  - Import/clone row: "Import Chat", "Import Folder", "Clone a repo" buttons.
+    33→  - Example prompt chips (rounded pills): "Create a mobile app about bolt.diy", "Build a todo app in React using Tailwind", "Build a simple blog using Astro", "Create a cookie consent form using Material UI", "Make a space invaders game", "Make a Tic Tac Toe game in html, css and js only".
+    34→  - Stack template links: a row of icon links that deep-link to `/git?url=...` for cloning starter templates — Expo, Astro, Next.js + shadcn, Vite + shadcn, Qwik, Remix, Slidev, SvelteKit, vanilla Vite, Vite + React + TS, Vite + TS, Vue, Angular, SolidJS + TS.
+    35→  - Chat/workspace view (after a prompt is submitted): left sidebar with Files/Search/Locks tablist (workspace file browser), central editor with Code/Diff/Preview tabs, an Export dropdown, a Sync dropdown, and a Toggle Terminal button; a Terminal panel at the bottom with "Bolt Terminal", Reset Terminal, Close, and a Terminal input; and a Preview pane with URL Path input, Switch to Device Mode, Enable Element Inspector, Full Screen, and New Window Options controls.
+    36→- Settings tabs found (Control Panel dialog, 12 sections):
+    37→  - Features — Explore new and upcoming features
+    38→  - Data Management — Manage your data and storage
+    39→  - Cloud Providers — Configure cloud AI providers and models
+    40→  - Local Providers — Configure local AI providers and models (BETA)
+    41→  - GitHub — Connect and manage GitHub integration
+    42→  - GitLab — Connect and manage GitLab integration
+    43→  - Netlify — Configure Netlify deployment settings
+    44→  - Vercel — Manage Vercel projects and deployments
+    45→  - Supabase — Setup Supabase database connection
+    46→  - Notifications — View and manage your notifications
+    47→  - Event Logs — View system events and logs
+    48→  - MCP Servers — Configure MCP (Model Context Protocol) servers (BETA)
+    49→- Model providers visible (provider combobox list, 21 options):
+    50→  AmazonBedrock, Anthropic, Cerebras, Cohere, Deepseek, Fireworks, Github, Google, Groq, HuggingFace, Hyperbolic, LMStudio, Mistral, Moonshot, Ollama, OpenAI, OpenRouter, Perplexity, Together, xAI, Z.ai. (A "Search providers" searchbox filters the list.)
+    51→- Responsive behavior notes:
+    52→  - At 390x844 (iPhone 14 portrait) the home page renders the same components as desktop but stacked vertically and scaled down; the hero, provider/model selectors, chat input, example prompt pills, and stack template icon links all remain visible and scroll vertically.
+    53→  - The interactive-element snapshot on mobile is identical to desktop (same refs/labels), indicating the layout is responsive via CSS (flex/grid + Tailwind) rather than serving different components — no separate mobile nav drawer or hamburger was needed on the home page at this width.
+    54→  - The mobile screenshot is noticeably shorter (only ~84 KB vs ~220 KB on desktop) because the full-page capture is narrower; content is the same but compressed into a single column.
+    55→  - Note: I did not test the chat/workspace view on mobile (only the home page), so how the 3-pane workspace collapses on phones was not captured in this pass.
+    56→
+    57→
+    58→---
+    59→Task ID: ARCH-LLM
+    60→Agent: Explore (LLM & AI integration)
+    61→Task: Analyze bolt.diy LLM provider system, streaming, and action parsing (read-only)
+    62→
+    63→Work Log:
+    64→- Read /home/z/my-project/worklog.md to load prior UI-SCREENSHOTS findings (no LLM/architecture context yet).
+    65→- LLM module (/home/z/bolt.diy/app/lib/modules/llm/):
+    66→  - Read manager.ts, registry.ts, base-provider.ts, types.ts.
+    67→  - Read providers/openai.ts, providers/anthropic.ts, providers/z-ai.ts, providers/ollama.ts.
+    68→- API routes (/home/z/bolt.diy/app/routes/):
+    69→  - Read api.llmcall.ts, api.chat.ts, api.enhancer.ts.
+    70→- Server LLM helpers (/home/z/bolt.diy/app/lib/.server/llm/):
+    71→  - Read stream-text.ts, switchable-stream.ts, constants.ts, utils.ts (skim).
+    72→- Runtime parser/runner (/home/z/bolt.diy/app/lib/runtime/):
+    73→  - Read message-parser.ts, enhanced-message-parser.ts, action-runner.ts.
+    74→- Prompt library (/home/z/bolt.diy/app/lib/common/):
+    75→  - Read prompt-library.ts; skimmed prompts/new-prompt.ts, prompts/discuss-prompt.ts, prompts/optimized.ts.
+    76→- Chat client: Read /home/z/bolt.diy/app/components/chat/Chat.client.tsx; cross-referenced lib/hooks/useMessageParser.ts and lib/stores/workbench.ts (addArtifact/addAction/runAction region).
+    77→- Read /home/z/bolt.diy/app/types/actions.ts and /home/z/bolt.diy/app/utils/constants.ts to confirm the action-type union, default model/provider, and the `[Model: ...]`/`[Provider: ...]` regexes.
+    78→
+    79→Stage Summary:
+    80→
+    81→1. LLM module — provider abstraction & registration
+    82→   - `BaseProvider` (base-provider.ts, abstract) implements `ProviderInfo` from types.ts. Each provider declares: `name`, `staticModels: ModelInfo[]`, `config: { baseUrlKey?, baseUrl?, apiTokenKey? }`, optional `getDynamicModels`, optional `getApiKeyLink`/`icon`, and the abstract `getModelInstance({ model, serverEnv, apiKeys, providerSettings }) => LanguageModelV1` (Vercel AI SDK `LanguageModelV1`).
+    83→   - `LLMManager` is a singleton (`getInstance(env)`). Its private constructor calls `_registerProvidersFromDirectory()` which iterates `Object.values(providers)` from registry.ts — each is a default-exported `BaseProvider` subclass — instantiates it, and calls `registerProvider(provider)`, which stores it in `_providers: Map<string, BaseProvider>` keyed by `name` and seeds `_modelList` with the provider's `staticModels`. Registration is idempotent (logs a warning + skips on duplicate name).
+    84→   - `registry.ts` is a static barrel file that imports + re-exports all 22 provider classes (Anthropic, OpenAI, Z.ai, Ollama, Google, Groq, Deepseek, Mistral, Together, OpenRouter, Hyperbolic, HuggingFace, Cohere, Github, Perplexity, xAI, Cerebras, Fireworks, Moonshot, LMStudio, AmazonBedrock, OpenAILike).
+    85→   - Model selection & invocation: a model is identified by `(providerName, modelName)`. `getStaticModelListFromProvider` / `getModelListFromProvider` (uses dynamic models + cache) return `ModelInfo`. The actual LLM call happens through `provider.getModelInstance({ model, serverEnv, apiKeys, providerSettings })` which returns a `LanguageModelV1` consumed by the Vercel AI SDK's `streamText` / `generateText`.
+    86→   - Representative provider patterns:
+    87→     • `OpenAIProvider` — config `{ apiTokenKey: 'OPENAI_API_KEY' }`, no baseUrl (uses SDK default). `getModelInstance` calls `createOpenAI({ apiKey }).openai(model)`. `getDynamicModels` fetches `https://api.openai.com/v1/models` with `Authorization: Bearer` and filters `gpt-`/`o`/`chatgpt-` prefixes; maps context windows + completion-token caps heuristically per model id.
+    88→     • `AnthropicProvider` — config `{ apiTokenKey: 'ANTHROPIC_API_KEY' }`, uses `createAnthropic({ apiKey, headers: { 'anthropic-beta': 'output-128k-2025-02-19' } })`. Dynamic models fetched from `https://api.anthropic.com/v1/models` with `x-api-key` + `anthropic-version: 2023-06-01`.
+    89→     • `ZaiProvider` (Z.ai) — config `{ baseUrlKey: 'ZAI_BASE_URL', apiTokenKey: 'ZAI_API_KEY', baseUrl: 'https://api.z.ai/api/coding/paas/v4' }`. Unique: API key is in `id.secret` form, so it generates an HS256-signed JWT (`_generateToken`) and passes the JWT as `apiKey` to `createOpenAI({ baseURL, apiKey: token })`. Dynamic models filtered by `glm-` prefix.
+    90→     • `OllamaProvider` (local) — config `{ baseUrlKey: 'OLLAMA_API_BASE_URL' }`, no API token, no static models. `getDynamicModels` fetches `${baseUrl}/api/tags` with a 5s timeout (`createTimeoutSignal`); `getModelInstance` uses `createOllama({ baseURL: ${baseUrl}/api })(model, { numCtx })`. Uses `resolveDockerUrl` to rewrite localhost→host.docker.internal when `RUNNING_IN_DOCKER=true`.
+    91→   - API-key resolution (BaseProvider.getProviderBaseUrlAndKey): precedence is `providerSettings.baseUrl` → `serverEnv[baseUrlKey]` → `process.env[baseUrlKey]` → `LLMManager.env[baseUrlKey]` → `config.baseUrl`. For the API token: `apiKeys[provider.name]` → `serverEnv[apiTokenKey]` → `process.env[apiTokenKey]` → `LLMManager.env[apiTokenKey]`. `apiKeys` is a per-provider map (from the `apiKeys` cookie), allowing per-request key overrides.
+    92→   - Dynamic-model caching: `cachedDynamicModels: { cacheId, models }`. `cacheId` is `JSON.stringify({ apiKeys[name], providerSettings[name], relevantEnv })` where `relevantEnv` is just the provider's own baseUrl/apiToken env keys. `getModelsFromCache` returns null if the cacheId no longer matches (e.g. user changed key).
+    93→
+    94→2. API routes — server streaming to client
+    95→   - `api.chat.ts` (POST `/api/chat`) is the main chat endpoint. Request body: `{ messages, files, promptId?, contextOptimization, chatMode: 'discuss'|'build', supabase?, designScheme?, maxLLMSteps }`. The provider/model are NOT in the body — they are extracted from the most recent user message via `extractPropertiesFromMessage`, which parses `[Model: ...]` and `[Provider: ...]` headers prepended by the client (regexes in utils/constants.ts). Cookies supply `apiKeys` and `providers` (providerSettings).
+    96→   - Flow inside `chatAction`: wraps everything in a `SwitchableStream` (custom TransformStream that can swap its source mid-flight, used to chain continuation segments). Uses Vercel AI SDK `createDataStream({ execute, onError })`. Steps inside `execute`:
+    97→     1. `mcpService.processToolInvocations(messages)` — MCP tool preprocessing.
+    98→     2. If `contextOptimization` is on and files exist: emit `progress:summary` data, run `createSummary(...)` (a separate LLM call that summarizes the chat), emit `chatSummary` annotation; then `progress:context`, run `selectContext(...)` (another LLM call to pick which files are relevant), emit `codeContext` annotation listing the chosen file paths. Both summary and selected files are written as `writeMessageAnnotation` and also folded into the system prompt later.
+    99→     3. Build `StreamingOptions` with `toolChoice: 'auto'`, `tools: mcpService.toolsWithoutExecute`, `maxSteps: maxLLMSteps`, an `onStepFinish` that re-emits MCP tool calls as annotations, and an `onFinish` that records usage and — if `finishReason === 'length'` — appends the assistant's partial response + a `[Model]/[Provider]/CONTINUE_PROMPT` user message and calls `streamText` again, merging the new result into the same dataStream (up to `MAX_RESPONSE_SEGMENTS = 2` continuations).
+   100→     4. Call `streamText(...)` (the wrapper below) and `result.mergeIntoDataStream(dataStream)`. A side-coroutine iterates `result.fullStream` for error detection and updates `StreamRecoveryManager` (45s timeout, max 2 retries).
+   101→   - The dataStream is piped through a `TransformStream` that rewrites Vercel-AI-SDK stream parts. Specifically it watches for chunks starting with `g` (reasoning/thinking parts from reasoning models) and wraps them in `<div class="__boltThought__">…</div>` on entry/exit, re-emitting them as `0:` text parts. Plain text parts (`0:`) are passed through as `0:<json-string>`. The final response is `text/event-stream` with `Connection: keep-alive`, `Cache-Control: no-cache`.
+   102→   - `api.llmcall.ts` (POST `/api/llmcall`) — a simpler single-turn endpoint. Body: `{ system, message, model, provider, streamOutput? }`. If `streamOutput` is true, calls `streamText` and returns the raw `textStream` as `text/plain`. Otherwise uses `generateText` (non-streaming) with `toolChoice: 'none'`, applying reasoning-model handling: `isReasoningModel(name)` (regex `/^(o1|o3|gpt-5)/i`) → use `maxCompletionTokens` + `temperature: 1` and strip `temperature/topP/presencePenalty/...`; otherwise `maxTokens` + `temperature: 0`. Token limits come from `getCompletionTokenLimit(modelDetails)` which prefers `modelDetails.maxCompletionTokens`, then `PROVIDER_COMPLETION_LIMITS[provider]`, then `min(MAX_TOKENS=128000, 16384)`.
+   103→   - `api.enhancer.ts` (POST `/api/enhancer`) — prompt-enhancement endpoint. Body: `{ message, model, provider }`. It builds a single user message containing a prompt-engineer system instruction and the user's `<original_prompt>`, calls `streamText`, and returns the `textStream` directly as `text/event-stream`.
+   104→   - `streamText` wrapper (lib/.server/llm/stream-text.ts): central orchestration. Looks up provider via `PROVIDER_LIST.find(p => p.name === currentProvider)` (fallback `DEFAULT_PROVIDER`). Resolves modelDetails from static list (then dynamic list if missing, then first model with a warning). Builds the system prompt: in `build` mode → `PromptLibrary.getPropmtFromLibrary(promptId||'default', {cwd, allowedHtmlElements, modificationTagName, designScheme, supabase})` (then optionally appends a CONTEXT BUFFER of selected files + CHAT SUMMARY and slices messages accordingly); in `discuss` mode → `discussPrompt()`. Appends a locked-files block to the system prompt if any files have `isLocked`. Pre-processes messages: extracts `[Model:]/[Provider:]` headers via `extractPropertiesFromMessage` to learn the active provider+model, then `sanitizeText` removes `<div class="__boltThought__">…</div>`, `<think>…</think>`, and strips any `<boltAction type="file" filePath="package-lock.json">…</boltAction>` (avoids committing lockfiles). Finally calls Vercel AI SDK `_streamText({ model, system, messages, maxTokens|maxCompletionTokens, temperature?, ...filteredOptions })`.
+   105→
+   106→3. Message parser & action runner — THE CORE ACTION-TAG PROTOCOL
+   107→   This is how AI text becomes file writes and shell commands. Two layers: a streaming XML-ish parser, and an executor that runs against the in-browser WebContainer.
+   108→
+   109→   3a. The action-tag protocol (what the AI is instructed to emit)
+   110→   The system prompt (new-prompt.ts / optimized.ts) tells the model to emit a SINGLE `<boltArtifact>` per response, containing a sequence of `<boltAction>` tags:
+   111→   ```
+   112→   <boltArtifact id="kebab-case-id" title="Human Title" type="bundled|shell">
+   113→     <boltAction type="shell">npm install</boltAction>
+   114→     <boltAction type="file" filePath="/src/App.tsx">
+   115→       ...full file contents...
+   116→     </boltAction>
+   117→     <boltAction type="start">npm run dev</boltAction>
+   118→     <boltAction type="supabase" operation="migration" filePath="/supabase/migrations/create_users.sql">...SQL...</boltAction>
+   119→     <boltAction type="supabase" operation="query" projectId="${projectId}">...SQL...</boltAction>
+   120→   </boltArtifact>
+   121→   ```
+   122→   Action types (from app/types/actions.ts):
+   123→   - `file` — `{ type:'file', filePath:string, content:string }`. Full file content only (no diffs — WebContainer can't patch).
+   124→   - `shell` — `{ type:'shell', content:string }`. Any shell command (npm install, npx create, mkdir, etc.).
+   125→   - `start` — `{ type:'start', content:string }`. Long-running dev server; treated as non-blocking (fire-and-forget + 2s grace).
+   126→   - `build` — `{ type:'build', content }`. Runs `npm run build` in a fresh WebContainer spawn, captures output, finds build dir (dist/build/out/.next/public), stores `buildOutput` for deploy.
+   127→   - `supabase` — `{ type:'supabase', operation:'migration'|'query', filePath?, projectId?, content }`. Migration writes a file under `/supabase/migrations/`; query surfaces a SupabaseAlert for the user to confirm DB execution.
+   128→
+   129→   3b. StreamingMessageParser (message-parser.ts) — incremental tag scanner
+   130→   - Stateful per-message: a `Map<messageId, MessageState>` tracks `position` (how far we've parsed in this message's accumulated text), `insideArtifact`, `insideAction`, `artifactCounter`, `currentArtifact`, `currentAction`, `actionId`.
+   131→   - `parse(messageId, input)` is called repeatedly as chunks stream in. It resumes from `state.position` and only looks at new bytes, so it never re-parses the whole text. Key logic:
+   132→     • Detects `<boltArtifact …>` open tag by character-by-character prefix matching against `'<boltArtifact'` (and breaks early if the buffer ends mid-prefix to wait for more chunks). Extracts `title` and `type` attributes; generates an artifact id of form `${messageId}-${counter}`. Fires `onArtifactOpen` callback. Replaces the tag in the output with a placeholder `<div class="__boltArtifact__" data-message-id="…" data-artifact-id="…"></div>` for the React layer to hydrate.
+   133→     • Inside an artifact, looks for `<boltAction …>` open tags. When found, calls `#parseActionTag` which extracts `type` and type-specific attributes (`filePath` for `file`; `operation`+`filePath` for `supabase` migration; nothing extra for `shell`/`start`). Fires `onActionOpen` with `actionId = state.actionId++` (note: the close event re-decrements to keep the same id).
+   134→     • While inside an action, accumulates `content` from the stream. For `file` actions specifically, it streams incrementally via `onActionStream` (so the editor can show file content growing in real time). When `</boltAction>` is found, it finalizes content: for `file` actions strips markdown code-fence wrapping (` ```lang\n…``` `) via `cleanoutMarkdownSyntax`, unescapes `&lt;`/`&gt;` via `cleanEscapedTags`, ensures trailing newline; fires `onActionClose`.
+   135→     • `</boltArtifact>` fires `onArtifactClose` and pops artifact state.
+   136→     • Also handles a separate `<bolt-quick-actions>…<bolt-quick-action type="implement|message|link|file" message="…" path="…" href="…">label</bolt-quick-action>…</bolt-quick-actions>` block used by the discuss-mode prompt to render clickable quick-action buttons.
+   137→   - Attributes are extracted with a simple regex `name="([^"]*)"`.
+   138→
+   139→   3c. EnhancedStreamingMessageParser (enhanced-message-parser.ts) — fallback for models that misbehave
+   140→   - Extends `StreamingMessageParser`. After super.parse(), if NO `<boltArtifact` was detected in the input, it post-processes the text to auto-wrap raw code blocks and shell snippets into synthetic artifact tags, then re-parses. (Fixes GitHub issue #1797 — models that dump code blocks into chat instead of using the protocol.)
+   141→   - Detection regexes (in priority order): file-path-then-codeblock, "create/update file X" + codeblock, codeblock with `// file: X` comment, "in/for X" + codeblock, structured JSON/JSX/HTML blocks. Standalone `bash|sh|shell|…` code blocks are checked against a curated Map of command-prefix regexes (npm/yarn/pnpm, git, docker, curl/wget, cat/chmod/ls/mkdir/mv/rm…, node/python/java…, grep/sed/awk, etc.) — if >70% of lines look like commands and there's no shebang/function/control-flow, it's wrapped as a `shell` action; otherwise it's left for file detection.
+   142→   - `_wrapInArtifact` produces:
+   143→     ```
+   144→     <boltArtifact id="artifact-<msgId>-<n>" title="<basename>" type="bundled">
+   145→     <boltAction type="file" filePath="<path>"><content></boltAction>
+   146→     </boltArtifact>
+   147→     ```
+   148→   - `_wrapInShellAction` produces a `<boltArtifact type="shell"><boltAction type="shell">…</boltAction></boltArtifact>`.
+   149→   - File-path validation excludes `tmp/`, `*.bak`, `code_N.sh`, `untitledN.*`, etc., to avoid false positives.
+   150→
+   151→   3d. ActionRunner (action-runner.ts) — executes parsed actions in WebContainer
+   152→   - One `ActionRunner` instance per artifact (created in `workbenchStore.addArtifact`). Holds the `Promise<WebContainer>`, a `() => BoltShell` terminal accessor, and three alert callbacks (`onAlert`, `onSupabaseAlert`, `onDeployAlert`). `actions: MapStore<Record<actionId, ActionState>>` is a nanostores map; each action state has `status: 'pending'|'running'|'complete'|'aborted'|'failed'`, `executed`, `abortSignal`, and an `abort()` fn.
+   153→   - Execution is serialized via `#currentExecutionPromise.then(() => #executeAction(actionId, isStreaming))`. The switch on `action.type`:
+   154→     • `file` → `#runFileAction`: resolves a path relative to `webcontainer.workdir`, `mkdir -p` the parent folder (`webcontainer.fs.mkdir(folder, { recursive:true })`), then `webcontainer.fs.writeFile(relativePath, action.content)`. Streaming file actions update the editor doc live (handled in workbench.ts) and only persist to disk on close.
+   155→     • `shell` → `#runShellAction`: pre-validates the command (auto-adds `-f` to `rm` of non-existent files, `mkdir -p && cd` for missing dirs), then `shell.executeCommand(runnerId, content, abortCb)`. Non-zero exit → throws `ActionCommandError` with a `#createEnhancedShellError` message (pattern-matches "No such file or directory", "Permission denied", "command not found", etc. and adds suggestions). Errors propagate to `onAlert` as a terminal error toast.
+   156→     • `start` → `#runStartAction`: same as shell but non-blocking; failures surface as "Dev Server Failed" alerts.
+   157→     • `build` → `#runBuildAction`: spawns `npm run build`, pipes output to a WritableStream accumulator, finds build dir, emits deploy alerts (building→complete/failed). Stores result in `this.buildOutput`.
+   158→     • `supabase` → `handleSupabaseAction`: `migration` writes the file (delegates to `#runFileAction`); `query` raises a `SupabaseAlert` for the user to confirm.
+   159→   - `ActionCommandError` is a custom Error carrying `_output` (terminal output) and `_header` (title), surfaced through alert callbacks.
+   160→
+   161→   3e. Wiring: useMessageParser hook → workbench store
+   162→   - `useMessageParser.ts` constructs a single shared `EnhancedStreamingMessageParser` with callbacks that delegate to `workbenchStore`:
+   163→     • `onArtifactOpen` → `workbenchStore.showWorkbench.set(true)` + `addArtifact(data)` (creates the per-artifact `ActionRunner`).
+   164→     • `onArtifactClose` → `updateArtifact(data, { closed: true })`.
+   165→     • `onActionOpen` → for `file` actions only, `workbenchStore.addAction(data)` immediately (so streaming shows up). Other actions wait for close.
+   166→     • `onActionClose` → for non-file actions, `addAction(data)` here; always calls `runAction(data)` (finalizes + executes).
+   167→     • `onActionStream` → `runAction(data, true)` (streaming mode — file content updates live, no disk write yet).
+   168→   - `workbenchStore._runAction` for `file` actions also updates the editor store (`#editorStore.updateFile(fullPath, content)`) and switches the editor view + selected file; non-streaming close calls `saveFile(fullPath)` and `resetAllFileModifications()`. Streaming calls go through `actionStreamSampler` (createSampler @100ms) to throttle re-renders.
+   169→
+   170→4. Prompt library
+   171→   - `PromptLibrary` (prompt-library.ts) is a tiny registry with three prompts selectable via `promptId`:
+   172→     • `default` → `getFineTunedPrompt` (prompts/new-prompt.ts). The current production prompt. Persona: "Bolt, expert AI assistant and exceptional senior software developer." Sections: `<response_requirements>`, `<system_constraints>` (WebContainer limits — no native binaries, no git, zsh emulation, available commands list), `<technology_preferences>` (Vite, Supabase default, Node.js over shell, Pexels stock photos), `<running_shell_commands_info>`, `<database_instructions>` (extensive Supabase rules — RLS required, never DROP/DELETE, two-action migration+query pattern, email/password auth only, etc.), `<artifact_instructions>` (the protocol spec — max ONE `<boltArtifact>` per response; action types `shell`/`start`/`file`; file rules; action ordering; deps handling), `<design_instructions>` (Apple/Stripe-polish design bar), `<mobile_app_instructions>` (Expo/React Native only), and a worked `<examples>` block.
+   173→     • `original` → `getSystemPrompt` (prompts/prompts.ts) — the OG battle-tested prompt.
+   174→     • `optimized` → `optimized()` (prompts/optimized.ts) — experimental lower-token variant.
+   175→   - `getPropmtFromLibrary(promptId, options)` returns the chosen system prompt string; `options` carries `{ cwd, allowedHtmlElements, modificationTagName, designScheme, supabase }`. The prompt is then post-processed in `stream-text.ts` to inject context buffer + chat summary + locked-files list.
+   176→   - `discussPrompt()` (prompts/discuss-prompt.ts) is a SEPARATE system prompt used when `chatMode === 'discuss'`. Persona: "technical consultant who … without implementing any code." Forbids `<boltAction>`/`<boltArtifact>` entirely (instructs: "DO NOT use HTML tags except for artifacts!" is reversed — discuss mode says "Use VALID markdown … DO NOT use HTML tags!"). Instead it instructs the model to (a) reason with chain-of-thought, (b) when implementation is requested produce a numbered plan in plain English under `## The Plan` (no code snippets), (c) end every response with `<bolt-quick-actions>` containing `<bolt-quick-action type="implement|message|link|file" message="…" href="…" path="…">label</bolt-quick-action>` buttons so the user can one-click "Implement this plan" (which flips chatMode to 'build' and sends the message). Also redirects doc questions (token efficiency, prompting, mobile, Supabase, hosting) to support.bolt.new links via `type="link"` quick actions.
+   177→   - Build vs discuss is selected by `chatMode` in the request body, applied in `stream-text.ts`: `system: chatMode === 'build' ? systemPrompt : discussPrompt()`. The client toggles this via `setChatMode`.
+   178→
+   179→5. The chat client (Chat.client.tsx)
+   180→   - Uses `@ai-sdk/react`'s `useChat({ api: '/api/chat', body: {...}, sendExtraMessageFields: true, ... })`. The `body` is forwarded to the server on every request and carries: `apiKeys` (from `apiKeys` cookie), `files` (from `workbenchStore.files` — the WebContainer file map, so the server has project context), `promptId`, `contextOptimization`, `chatMode`, `designScheme`, `supabase` connection state, `maxLLMSteps` (from MCP settings).
+   181→   - Provider/model selection: stored in React state, persisted to `selectedModel`/`selectedProvider` cookies. They are NOT sent as separate fields; instead `sendMessage` prepends `[Model: ${model}]\n\n[Provider: ${provider.name}]\n\n` to the message text. The server's `extractPropertiesFromMessage` parses these headers back out and strips them. This is how the server knows which provider/model to use on each turn (and how a multi-turn conversation could in principle switch providers mid-thread).
+   182→   - File-modification injection: before `append`, `sendMessage` calls `workbenchStore.getModifiedFiles()` and, if any, wraps them via `filesToArtifacts(modifiedFiles, timestamp)` into a synthetic `<bolt_file_modifications>` artifact prepended to the user message — so the LLM sees the user's manual edits as part of the user turn.
+   183→   - First-message template flow: if `chatStarted === false` and `autoSelectTemplate` is on, calls `selectStarterTemplate({ message, model, provider })` (an LLM call that picks from STARTER_TEMPLATES) then `getTemplates(template, title)` (fetches the GitHub repo), seeds an initial user+assistant+hidden-user message trio, and uses `reload()` instead of `append()` so the starter-template assistant message becomes context.
+   184→   - Streaming→parser→workbench pipeline: on every `messages` update, `processSampledMessages` (a 50ms sampler) calls `parseMessages(messages, isLoading)` from `useMessageParser`. That hook iterates every message and calls `messageParser.parse(message.id, extractTextContent(message))`, which fires the artifact/action callbacks described in §3e, which in turn mutate `workbenchStore` (addArtifact, addAction, runAction). The parsed (artifact-stripped) text is stored in `parsedMessages[index]` and passed to `<BaseChat messages={messages.map((m,i) => m.role==='user' ? m : { ...m, content: parsedMessages[i]||'' })}>` so the chat UI shows prose without the raw `<boltArtifact>` XML.
+   185→   - Error handling: `onError` in useChat calls `handleError`, which JSON-parses the error message if possible, classifies it (`authentication`/`rate_limit`/`quota`/`network`/`unknown`), and surfaces an `llmErrorAlert` to the UI.
+   186→   - `data: chatData` from useChat carries the Vercel-AI-SDK data stream (progress annotations like `summary`/`context`/`response`, message annotations like `chatSummary`/`codeContext`/`usage`) — passed through to `<BaseChat data={chatData}>` for UI progress indicators.
+   187→
+   188→End-to-end pipeline summary (the 30-second version):
+   189→   user types "build a todo app"
+   190→   → Chat.client prepends [Model]/[Provider], appends to useChat
+   191→   → POST /api/chat with messages+files+chatMode='build'+apiKeys
+   192→   → api.chat.ts: createDataStream → optionally summarize+select-context (extra LLM calls) → call streamText wrapper
+   193→   → stream-text.ts: parse [Model]/[Provider] from last user msg, look up provider in PROVIDER_LIST, get LanguageModelV1 via provider.getModelInstance (uses API key from cookie/server env), build system prompt from PromptLibrary ('default' = getFineTunedPrompt) + context buffer + locked files
+   194→   → Vercel AI SDK streamText → token chunks flow back through createDataStream
+   195→   → TransformStream wraps reasoning parts in <div class="__boltThought__"> and re-emits as `0:` text parts
+   196→   → client useChat receives chunks, appends to assistant message.content
+   197→   → useMessageParser.parse() runs on every chunk: scans for <boltArtifact>/<boltAction>, fires onActionOpen/Stream/Close
+   198→   → workbenchStore.addAction/runAction → per-artifact ActionRunner executes file/shell/start/build/supabase against the in-browser WebContainer
+   199→   → editor + terminal + preview update live in the workbench UI
+   200→   → on finishReason='length', server auto-continues with CONTINUE_PROMPT (up to 2 segments)

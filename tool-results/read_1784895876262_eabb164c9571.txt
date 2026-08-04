@@ -1,0 +1,385 @@
+     1→---
+     2→Task ID: UI-SCREENSHOTS
+     3→Agent: general-purpose (UI screenshot capture)
+     4→Task: Capture bolt.diy UI screenshots in multiple states/views for understanding
+     5→
+     6→Work Log:
+     7→- Read /home/z/my-project/worklog.md (did not exist yet — this is the first entry).
+     8→- Opened http://localhost:3000/ in agent-browser; page title resolved to "Bolt".
+     9→- Set viewport to 1440x900 (desktop) and waited for `networkidle`.
+    10→- Captured full-page desktop screenshot to /tmp/ui-01-home-desktop.png.
+    11→- Ran `agent-browser snapshot -i` to enumerate interactive elements; also ran a JS eval over all buttons/anchors to collect titles/aria-labels/hrefs because several controls are icon-only (no text).
+    12→- Located the Settings button via `title="Settings"` (icon-only button in the top-right toolbar, not present in the simple interactive snapshot because it has no accessible name). Clicked it via `eval` since `find role button --name "Settings"` failed (name is empty).
+    13→- Captured settings dialog screenshot to /tmp/ui-02-settings.png. The dialog is titled "Control Panel" and shows 12 category cards. Snapshot confirmed the settings tab list (see Stage Summary).
+    14→- Closed the settings dialog with Escape, then clicked the example prompt button "Build a todo app in React using Tailwind" (ref @e21).
+    15→- Captured screenshot to /tmp/ui-03-prompt-clicked.png. The click filled the chat input and triggered the chat/workspace view (Code/Diff/Preview tabs, file browser, terminal, preview pane). A "Server Error" toast also appeared because no LLM API key is configured.
+    16→- Clicked the provider combobox (top-left, showing "AmazonBedrock") to expand the provider dropdown list. Captured screenshot to /tmp/ui-04-model-selector.png. Snapshot listed 21 provider options + a "Search providers" searchbox.
+    17→- Navigated back to http://localhost:3000/, switched viewport to 390x844 (iPhone 14 portrait), waited for networkidle, and captured the mobile home page to /tmp/ui-05-mobile.png.
+    18→- Closed the browser with `agent-browser close`.
+    19→
+    20→Stage Summary:
+    21→- Screenshots saved:
+    22→  - /tmp/ui-01-home-desktop.png — full-page desktop (1440x900) home/landing view of bolt.diy with hero, provider/model pickers, chat input, example prompts, and stack template links.
+    23→  - /tmp/ui-02-settings.png — Settings ("Control Panel") dialog with 12 category cards.
+    24→  - /tmp/ui-03-prompt-clicked.png — chat/workspace view after clicking the "Build a todo app in React using Tailwind" example prompt; shows file browser, editor tabs, terminal, and preview pane (with a "Server Error" toast because no API key is configured).
+    25→  - /tmp/ui-04-model-selector.png — provider combobox expanded, showing the searchable list of 21 AI providers.
+    26→  - /tmp/ui-05-mobile.png — responsive mobile home page at 390x844.
+    27→- Key UI elements observed:
+    28→  - Top header (banner): logo link (home), icon-only buttons for Help & Documentation, Settings (gear), and Toggle Theme (light/dark).
+    29→  - Hero: H1 "Where ideas begin" + subtitle "Bring ideas to life in seconds or get help on existing projects."
+    30→  - Provider/model row: provider combobox (default "AmazonBedrock"), model combobox ("Select model"), "Edit API Key" button, "Get API Key" button, plus a Supabase icon button.
+    31→  - Chat input box: textbox "How can Bolt help you today?" with a row of icon buttons — Design Palette, MCP Tools Available, Upload file, Fetch URL content, Enhance prompt (disabled until text entered), Start speech recognition, Model Settings, and a Supabase icon shortcut.
+    32→  - Import/clone row: "Import Chat", "Import Folder", "Clone a repo" buttons.
+    33→  - Example prompt chips (rounded pills): "Create a mobile app about bolt.diy", "Build a todo app in React using Tailwind", "Build a simple blog using Astro", "Create a cookie consent form using Material UI", "Make a space invaders game", "Make a Tic Tac Toe game in html, css and js only".
+    34→  - Stack template links: a row of icon links that deep-link to `/git?url=...` for cloning starter templates — Expo, Astro, Next.js + shadcn, Vite + shadcn, Qwik, Remix, Slidev, SvelteKit, vanilla Vite, Vite + React + TS, Vite + TS, Vue, Angular, SolidJS + TS.
+    35→  - Chat/workspace view (after a prompt is submitted): left sidebar with Files/Search/Locks tablist (workspace file browser), central editor with Code/Diff/Preview tabs, an Export dropdown, a Sync dropdown, and a Toggle Terminal button; a Terminal panel at the bottom with "Bolt Terminal", Reset Terminal, Close, and a Terminal input; and a Preview pane with URL Path input, Switch to Device Mode, Enable Element Inspector, Full Screen, and New Window Options controls.
+    36→- Settings tabs found (Control Panel dialog, 12 sections):
+    37→  - Features — Explore new and upcoming features
+    38→  - Data Management — Manage your data and storage
+    39→  - Cloud Providers — Configure cloud AI providers and models
+    40→  - Local Providers — Configure local AI providers and models (BETA)
+    41→  - GitHub — Connect and manage GitHub integration
+    42→  - GitLab — Connect and manage GitLab integration
+    43→  - Netlify — Configure Netlify deployment settings
+    44→  - Vercel — Manage Vercel projects and deployments
+    45→  - Supabase — Setup Supabase database connection
+    46→  - Notifications — View and manage your notifications
+    47→  - Event Logs — View system events and logs
+    48→  - MCP Servers — Configure MCP (Model Context Protocol) servers (BETA)
+    49→- Model providers visible (provider combobox list, 21 options):
+    50→  AmazonBedrock, Anthropic, Cerebras, Cohere, Deepseek, Fireworks, Github, Google, Groq, HuggingFace, Hyperbolic, LMStudio, Mistral, Moonshot, Ollama, OpenAI, OpenRouter, Perplexity, Together, xAI, Z.ai. (A "Search providers" searchbox filters the list.)
+    51→- Responsive behavior notes:
+    52→  - At 390x844 (iPhone 14 portrait) the home page renders the same components as desktop but stacked vertically and scaled down; the hero, provider/model selectors, chat input, example prompt pills, and stack template icon links all remain visible and scroll vertically.
+    53→  - The interactive-element snapshot on mobile is identical to desktop (same refs/labels), indicating the layout is responsive via CSS (flex/grid + Tailwind) rather than serving different components — no separate mobile nav drawer or hamburger was needed on the home page at this width.
+    54→  - The mobile screenshot is noticeably shorter (only ~84 KB vs ~220 KB on desktop) because the full-page capture is narrower; content is the same but compressed into a single column.
+    55→  - Note: I did not test the chat/workspace view on mobile (only the home page), so how the 3-pane workspace collapses on phones was not captured in this pass.
+    56→
+    57→
+    58→---
+    59→Task ID: ARCH-LLM
+    60→Agent: Explore (LLM & AI integration)
+    61→Task: Analyze bolt.diy LLM provider system, streaming, and action parsing (read-only)
+    62→
+    63→Work Log:
+    64→- Read /home/z/my-project/worklog.md to load prior UI-SCREENSHOTS findings (no LLM/architecture context yet).
+    65→- LLM module (/home/z/bolt.diy/app/lib/modules/llm/):
+    66→  - Read manager.ts, registry.ts, base-provider.ts, types.ts.
+    67→  - Read providers/openai.ts, providers/anthropic.ts, providers/z-ai.ts, providers/ollama.ts.
+    68→- API routes (/home/z/bolt.diy/app/routes/):
+    69→  - Read api.llmcall.ts, api.chat.ts, api.enhancer.ts.
+    70→- Server LLM helpers (/home/z/bolt.diy/app/lib/.server/llm/):
+    71→  - Read stream-text.ts, switchable-stream.ts, constants.ts, utils.ts (skim).
+    72→- Runtime parser/runner (/home/z/bolt.diy/app/lib/runtime/):
+    73→  - Read message-parser.ts, enhanced-message-parser.ts, action-runner.ts.
+    74→- Prompt library (/home/z/bolt.diy/app/lib/common/):
+    75→  - Read prompt-library.ts; skimmed prompts/new-prompt.ts, prompts/discuss-prompt.ts, prompts/optimized.ts.
+    76→- Chat client: Read /home/z/bolt.diy/app/components/chat/Chat.client.tsx; cross-referenced lib/hooks/useMessageParser.ts and lib/stores/workbench.ts (addArtifact/addAction/runAction region).
+    77→- Read /home/z/bolt.diy/app/types/actions.ts and /home/z/bolt.diy/app/utils/constants.ts to confirm the action-type union, default model/provider, and the `[Model: ...]`/`[Provider: ...]` regexes.
+    78→
+    79→Stage Summary:
+    80→
+    81→1. LLM module — provider abstraction & registration
+    82→   - `BaseProvider` (base-provider.ts, abstract) implements `ProviderInfo` from types.ts. Each provider declares: `name`, `staticModels: ModelInfo[]`, `config: { baseUrlKey?, baseUrl?, apiTokenKey? }`, optional `getDynamicModels`, optional `getApiKeyLink`/`icon`, and the abstract `getModelInstance({ model, serverEnv, apiKeys, providerSettings }) => LanguageModelV1` (Vercel AI SDK `LanguageModelV1`).
+    83→   - `LLMManager` is a singleton (`getInstance(env)`). Its private constructor calls `_registerProvidersFromDirectory()` which iterates `Object.values(providers)` from registry.ts — each is a default-exported `BaseProvider` subclass — instantiates it, and calls `registerProvider(provider)`, which stores it in `_providers: Map<string, BaseProvider>` keyed by `name` and seeds `_modelList` with the provider's `staticModels`. Registration is idempotent (logs a warning + skips on duplicate name).
+    84→   - `registry.ts` is a static barrel file that imports + re-exports all 22 provider classes (Anthropic, OpenAI, Z.ai, Ollama, Google, Groq, Deepseek, Mistral, Together, OpenRouter, Hyperbolic, HuggingFace, Cohere, Github, Perplexity, xAI, Cerebras, Fireworks, Moonshot, LMStudio, AmazonBedrock, OpenAILike).
+    85→   - Model selection & invocation: a model is identified by `(providerName, modelName)`. `getStaticModelListFromProvider` / `getModelListFromProvider` (uses dynamic models + cache) return `ModelInfo`. The actual LLM call happens through `provider.getModelInstance({ model, serverEnv, apiKeys, providerSettings })` which returns a `LanguageModelV1` consumed by the Vercel AI SDK's `streamText` / `generateText`.
+    86→   - Representative provider patterns:
+    87→     • `OpenAIProvider` — config `{ apiTokenKey: 'OPENAI_API_KEY' }`, no baseUrl (uses SDK default). `getModelInstance` calls `createOpenAI({ apiKey }).openai(model)`. `getDynamicModels` fetches `https://api.openai.com/v1/models` with `Authorization: Bearer` and filters `gpt-`/`o`/`chatgpt-` prefixes; maps context windows + completion-token caps heuristically per model id.
+    88→     • `AnthropicProvider` — config `{ apiTokenKey: 'ANTHROPIC_API_KEY' }`, uses `createAnthropic({ apiKey, headers: { 'anthropic-beta': 'output-128k-2025-02-19' } })`. Dynamic models fetched from `https://api.anthropic.com/v1/models` with `x-api-key` + `anthropic-version: 2023-06-01`.
+    89→     • `ZaiProvider` (Z.ai) — config `{ baseUrlKey: 'ZAI_BASE_URL', apiTokenKey: 'ZAI_API_KEY', baseUrl: 'https://api.z.ai/api/coding/paas/v4' }`. Unique: API key is in `id.secret` form, so it generates an HS256-signed JWT (`_generateToken`) and passes the JWT as `apiKey` to `createOpenAI({ baseURL, apiKey: token })`. Dynamic models filtered by `glm-` prefix.
+    90→     • `OllamaProvider` (local) — config `{ baseUrlKey: 'OLLAMA_API_BASE_URL' }`, no API token, no static models. `getDynamicModels` fetches `${baseUrl}/api/tags` with a 5s timeout (`createTimeoutSignal`); `getModelInstance` uses `createOllama({ baseURL: ${baseUrl}/api })(model, { numCtx })`. Uses `resolveDockerUrl` to rewrite localhost→host.docker.internal when `RUNNING_IN_DOCKER=true`.
+    91→   - API-key resolution (BaseProvider.getProviderBaseUrlAndKey): precedence is `providerSettings.baseUrl` → `serverEnv[baseUrlKey]` → `process.env[baseUrlKey]` → `LLMManager.env[baseUrlKey]` → `config.baseUrl`. For the API token: `apiKeys[provider.name]` → `serverEnv[apiTokenKey]` → `process.env[apiTokenKey]` → `LLMManager.env[apiTokenKey]`. `apiKeys` is a per-provider map (from the `apiKeys` cookie), allowing per-request key overrides.
+    92→   - Dynamic-model caching: `cachedDynamicModels: { cacheId, models }`. `cacheId` is `JSON.stringify({ apiKeys[name], providerSettings[name], relevantEnv })` where `relevantEnv` is just the provider's own baseUrl/apiToken env keys. `getModelsFromCache` returns null if the cacheId no longer matches (e.g. user changed key).
+    93→
+    94→2. API routes — server streaming to client
+    95→   - `api.chat.ts` (POST `/api/chat`) is the main chat endpoint. Request body: `{ messages, files, promptId?, contextOptimization, chatMode: 'discuss'|'build', supabase?, designScheme?, maxLLMSteps }`. The provider/model are NOT in the body — they are extracted from the most recent user message via `extractPropertiesFromMessage`, which parses `[Model: ...]` and `[Provider: ...]` headers prepended by the client (regexes in utils/constants.ts). Cookies supply `apiKeys` and `providers` (providerSettings).
+    96→   - Flow inside `chatAction`: wraps everything in a `SwitchableStream` (custom TransformStream that can swap its source mid-flight, used to chain continuation segments). Uses Vercel AI SDK `createDataStream({ execute, onError })`. Steps inside `execute`:
+    97→     1. `mcpService.processToolInvocations(messages)` — MCP tool preprocessing.
+    98→     2. If `contextOptimization` is on and files exist: emit `progress:summary` data, run `createSummary(...)` (a separate LLM call that summarizes the chat), emit `chatSummary` annotation; then `progress:context`, run `selectContext(...)` (another LLM call to pick which files are relevant), emit `codeContext` annotation listing the chosen file paths. Both summary and selected files are written as `writeMessageAnnotation` and also folded into the system prompt later.
+    99→     3. Build `StreamingOptions` with `toolChoice: 'auto'`, `tools: mcpService.toolsWithoutExecute`, `maxSteps: maxLLMSteps`, an `onStepFinish` that re-emits MCP tool calls as annotations, and an `onFinish` that records usage and — if `finishReason === 'length'` — appends the assistant's partial response + a `[Model]/[Provider]/CONTINUE_PROMPT` user message and calls `streamText` again, merging the new result into the same dataStream (up to `MAX_RESPONSE_SEGMENTS = 2` continuations).
+   100→     4. Call `streamText(...)` (the wrapper below) and `result.mergeIntoDataStream(dataStream)`. A side-coroutine iterates `result.fullStream` for error detection and updates `StreamRecoveryManager` (45s timeout, max 2 retries).
+   101→   - The dataStream is piped through a `TransformStream` that rewrites Vercel-AI-SDK stream parts. Specifically it watches for chunks starting with `g` (reasoning/thinking parts from reasoning models) and wraps them in `<div class="__boltThought__">…</div>` on entry/exit, re-emitting them as `0:` text parts. Plain text parts (`0:`) are passed through as `0:<json-string>`. The final response is `text/event-stream` with `Connection: keep-alive`, `Cache-Control: no-cache`.
+   102→   - `api.llmcall.ts` (POST `/api/llmcall`) — a simpler single-turn endpoint. Body: `{ system, message, model, provider, streamOutput? }`. If `streamOutput` is true, calls `streamText` and returns the raw `textStream` as `text/plain`. Otherwise uses `generateText` (non-streaming) with `toolChoice: 'none'`, applying reasoning-model handling: `isReasoningModel(name)` (regex `/^(o1|o3|gpt-5)/i`) → use `maxCompletionTokens` + `temperature: 1` and strip `temperature/topP/presencePenalty/...`; otherwise `maxTokens` + `temperature: 0`. Token limits come from `getCompletionTokenLimit(modelDetails)` which prefers `modelDetails.maxCompletionTokens`, then `PROVIDER_COMPLETION_LIMITS[provider]`, then `min(MAX_TOKENS=128000, 16384)`.
+   103→   - `api.enhancer.ts` (POST `/api/enhancer`) — prompt-enhancement endpoint. Body: `{ message, model, provider }`. It builds a single user message containing a prompt-engineer system instruction and the user's `<original_prompt>`, calls `streamText`, and returns the `textStream` directly as `text/event-stream`.
+   104→   - `streamText` wrapper (lib/.server/llm/stream-text.ts): central orchestration. Looks up provider via `PROVIDER_LIST.find(p => p.name === currentProvider)` (fallback `DEFAULT_PROVIDER`). Resolves modelDetails from static list (then dynamic list if missing, then first model with a warning). Builds the system prompt: in `build` mode → `PromptLibrary.getPropmtFromLibrary(promptId||'default', {cwd, allowedHtmlElements, modificationTagName, designScheme, supabase})` (then optionally appends a CONTEXT BUFFER of selected files + CHAT SUMMARY and slices messages accordingly); in `discuss` mode → `discussPrompt()`. Appends a locked-files block to the system prompt if any files have `isLocked`. Pre-processes messages: extracts `[Model:]/[Provider:]` headers via `extractPropertiesFromMessage` to learn the active provider+model, then `sanitizeText` removes `<div class="__boltThought__">…</div>`, `<think>…</think>`, and strips any `<boltAction type="file" filePath="package-lock.json">…</boltAction>` (avoids committing lockfiles). Finally calls Vercel AI SDK `_streamText({ model, system, messages, maxTokens|maxCompletionTokens, temperature?, ...filteredOptions })`.
+   105→
+   106→3. Message parser & action runner — THE CORE ACTION-TAG PROTOCOL
+   107→   This is how AI text becomes file writes and shell commands. Two layers: a streaming XML-ish parser, and an executor that runs against the in-browser WebContainer.
+   108→
+   109→   3a. The action-tag protocol (what the AI is instructed to emit)
+   110→   The system prompt (new-prompt.ts / optimized.ts) tells the model to emit a SINGLE `<boltArtifact>` per response, containing a sequence of `<boltAction>` tags:
+   111→   ```
+   112→   <boltArtifact id="kebab-case-id" title="Human Title" type="bundled|shell">
+   113→     <boltAction type="shell">npm install</boltAction>
+   114→     <boltAction type="file" filePath="/src/App.tsx">
+   115→       ...full file contents...
+   116→     </boltAction>
+   117→     <boltAction type="start">npm run dev</boltAction>
+   118→     <boltAction type="supabase" operation="migration" filePath="/supabase/migrations/create_users.sql">...SQL...</boltAction>
+   119→     <boltAction type="supabase" operation="query" projectId="${projectId}">...SQL...</boltAction>
+   120→   </boltArtifact>
+   121→   ```
+   122→   Action types (from app/types/actions.ts):
+   123→   - `file` — `{ type:'file', filePath:string, content:string }`. Full file content only (no diffs — WebContainer can't patch).
+   124→   - `shell` — `{ type:'shell', content:string }`. Any shell command (npm install, npx create, mkdir, etc.).
+   125→   - `start` — `{ type:'start', content:string }`. Long-running dev server; treated as non-blocking (fire-and-forget + 2s grace).
+   126→   - `build` — `{ type:'build', content }`. Runs `npm run build` in a fresh WebContainer spawn, captures output, finds build dir (dist/build/out/.next/public), stores `buildOutput` for deploy.
+   127→   - `supabase` — `{ type:'supabase', operation:'migration'|'query', filePath?, projectId?, content }`. Migration writes a file under `/supabase/migrations/`; query surfaces a SupabaseAlert for the user to confirm DB execution.
+   128→
+   129→   3b. StreamingMessageParser (message-parser.ts) — incremental tag scanner
+   130→   - Stateful per-message: a `Map<messageId, MessageState>` tracks `position` (how far we've parsed in this message's accumulated text), `insideArtifact`, `insideAction`, `artifactCounter`, `currentArtifact`, `currentAction`, `actionId`.
+   131→   - `parse(messageId, input)` is called repeatedly as chunks stream in. It resumes from `state.position` and only looks at new bytes, so it never re-parses the whole text. Key logic:
+   132→     • Detects `<boltArtifact …>` open tag by character-by-character prefix matching against `'<boltArtifact'` (and breaks early if the buffer ends mid-prefix to wait for more chunks). Extracts `title` and `type` attributes; generates an artifact id of form `${messageId}-${counter}`. Fires `onArtifactOpen` callback. Replaces the tag in the output with a placeholder `<div class="__boltArtifact__" data-message-id="…" data-artifact-id="…"></div>` for the React layer to hydrate.
+   133→     • Inside an artifact, looks for `<boltAction …>` open tags. When found, calls `#parseActionTag` which extracts `type` and type-specific attributes (`filePath` for `file`; `operation`+`filePath` for `supabase` migration; nothing extra for `shell`/`start`). Fires `onActionOpen` with `actionId = state.actionId++` (note: the close event re-decrements to keep the same id).
+   134→     • While inside an action, accumulates `content` from the stream. For `file` actions specifically, it streams incrementally via `onActionStream` (so the editor can show file content growing in real time). When `</boltAction>` is found, it finalizes content: for `file` actions strips markdown code-fence wrapping (` ```lang\n…``` `) via `cleanoutMarkdownSyntax`, unescapes `&lt;`/`&gt;` via `cleanEscapedTags`, ensures trailing newline; fires `onActionClose`.
+   135→     • `</boltArtifact>` fires `onArtifactClose` and pops artifact state.
+   136→     • Also handles a separate `<bolt-quick-actions>…<bolt-quick-action type="implement|message|link|file" message="…" path="…" href="…">label</bolt-quick-action>…</bolt-quick-actions>` block used by the discuss-mode prompt to render clickable quick-action buttons.
+   137→   - Attributes are extracted with a simple regex `name="([^"]*)"`.
+   138→
+   139→   3c. EnhancedStreamingMessageParser (enhanced-message-parser.ts) — fallback for models that misbehave
+   140→   - Extends `StreamingMessageParser`. After super.parse(), if NO `<boltArtifact` was detected in the input, it post-processes the text to auto-wrap raw code blocks and shell snippets into synthetic artifact tags, then re-parses. (Fixes GitHub issue #1797 — models that dump code blocks into chat instead of using the protocol.)
+   141→   - Detection regexes (in priority order): file-path-then-codeblock, "create/update file X" + codeblock, codeblock with `// file: X` comment, "in/for X" + codeblock, structured JSON/JSX/HTML blocks. Standalone `bash|sh|shell|…` code blocks are checked against a curated Map of command-prefix regexes (npm/yarn/pnpm, git, docker, curl/wget, cat/chmod/ls/mkdir/mv/rm…, node/python/java…, grep/sed/awk, etc.) — if >70% of lines look like commands and there's no shebang/function/control-flow, it's wrapped as a `shell` action; otherwise it's left for file detection.
+   142→   - `_wrapInArtifact` produces:
+   143→     ```
+   144→     <boltArtifact id="artifact-<msgId>-<n>" title="<basename>" type="bundled">
+   145→     <boltAction type="file" filePath="<path>"><content></boltAction>
+   146→     </boltArtifact>
+   147→     ```
+   148→   - `_wrapInShellAction` produces a `<boltArtifact type="shell"><boltAction type="shell">…</boltAction></boltArtifact>`.
+   149→   - File-path validation excludes `tmp/`, `*.bak`, `code_N.sh`, `untitledN.*`, etc., to avoid false positives.
+   150→
+   151→   3d. ActionRunner (action-runner.ts) — executes parsed actions in WebContainer
+   152→   - One `ActionRunner` instance per artifact (created in `workbenchStore.addArtifact`). Holds the `Promise<WebContainer>`, a `() => BoltShell` terminal accessor, and three alert callbacks (`onAlert`, `onSupabaseAlert`, `onDeployAlert`). `actions: MapStore<Record<actionId, ActionState>>` is a nanostores map; each action state has `status: 'pending'|'running'|'complete'|'aborted'|'failed'`, `executed`, `abortSignal`, and an `abort()` fn.
+   153→   - Execution is serialized via `#currentExecutionPromise.then(() => #executeAction(actionId, isStreaming))`. The switch on `action.type`:
+   154→     • `file` → `#runFileAction`: resolves a path relative to `webcontainer.workdir`, `mkdir -p` the parent folder (`webcontainer.fs.mkdir(folder, { recursive:true })`), then `webcontainer.fs.writeFile(relativePath, action.content)`. Streaming file actions update the editor doc live (handled in workbench.ts) and only persist to disk on close.
+   155→     • `shell` → `#runShellAction`: pre-validates the command (auto-adds `-f` to `rm` of non-existent files, `mkdir -p && cd` for missing dirs), then `shell.executeCommand(runnerId, content, abortCb)`. Non-zero exit → throws `ActionCommandError` with a `#createEnhancedShellError` message (pattern-matches "No such file or directory", "Permission denied", "command not found", etc. and adds suggestions). Errors propagate to `onAlert` as a terminal error toast.
+   156→     • `start` → `#runStartAction`: same as shell but non-blocking; failures surface as "Dev Server Failed" alerts.
+   157→     • `build` → `#runBuildAction`: spawns `npm run build`, pipes output to a WritableStream accumulator, finds build dir, emits deploy alerts (building→complete/failed). Stores result in `this.buildOutput`.
+   158→     • `supabase` → `handleSupabaseAction`: `migration` writes the file (delegates to `#runFileAction`); `query` raises a `SupabaseAlert` for the user to confirm.
+   159→   - `ActionCommandError` is a custom Error carrying `_output` (terminal output) and `_header` (title), surfaced through alert callbacks.
+   160→
+   161→   3e. Wiring: useMessageParser hook → workbench store
+   162→   - `useMessageParser.ts` constructs a single shared `EnhancedStreamingMessageParser` with callbacks that delegate to `workbenchStore`:
+   163→     • `onArtifactOpen` → `workbenchStore.showWorkbench.set(true)` + `addArtifact(data)` (creates the per-artifact `ActionRunner`).
+   164→     • `onArtifactClose` → `updateArtifact(data, { closed: true })`.
+   165→     • `onActionOpen` → for `file` actions only, `workbenchStore.addAction(data)` immediately (so streaming shows up). Other actions wait for close.
+   166→     • `onActionClose` → for non-file actions, `addAction(data)` here; always calls `runAction(data)` (finalizes + executes).
+   167→     • `onActionStream` → `runAction(data, true)` (streaming mode — file content updates live, no disk write yet).
+   168→   - `workbenchStore._runAction` for `file` actions also updates the editor store (`#editorStore.updateFile(fullPath, content)`) and switches the editor view + selected file; non-streaming close calls `saveFile(fullPath)` and `resetAllFileModifications()`. Streaming calls go through `actionStreamSampler` (createSampler @100ms) to throttle re-renders.
+   169→
+   170→4. Prompt library
+   171→   - `PromptLibrary` (prompt-library.ts) is a tiny registry with three prompts selectable via `promptId`:
+   172→     • `default` → `getFineTunedPrompt` (prompts/new-prompt.ts). The current production prompt. Persona: "Bolt, expert AI assistant and exceptional senior software developer." Sections: `<response_requirements>`, `<system_constraints>` (WebContainer limits — no native binaries, no git, zsh emulation, available commands list), `<technology_preferences>` (Vite, Supabase default, Node.js over shell, Pexels stock photos), `<running_shell_commands_info>`, `<database_instructions>` (extensive Supabase rules — RLS required, never DROP/DELETE, two-action migration+query pattern, email/password auth only, etc.), `<artifact_instructions>` (the protocol spec — max ONE `<boltArtifact>` per response; action types `shell`/`start`/`file`; file rules; action ordering; deps handling), `<design_instructions>` (Apple/Stripe-polish design bar), `<mobile_app_instructions>` (Expo/React Native only), and a worked `<examples>` block.
+   173→     • `original` → `getSystemPrompt` (prompts/prompts.ts) — the OG battle-tested prompt.
+   174→     • `optimized` → `optimized()` (prompts/optimized.ts) — experimental lower-token variant.
+   175→   - `getPropmtFromLibrary(promptId, options)` returns the chosen system prompt string; `options` carries `{ cwd, allowedHtmlElements, modificationTagName, designScheme, supabase }`. The prompt is then post-processed in `stream-text.ts` to inject context buffer + chat summary + locked-files list.
+   176→   - `discussPrompt()` (prompts/discuss-prompt.ts) is a SEPARATE system prompt used when `chatMode === 'discuss'`. Persona: "technical consultant who … without implementing any code." Forbids `<boltAction>`/`<boltArtifact>` entirely (instructs: "DO NOT use HTML tags except for artifacts!" is reversed — discuss mode says "Use VALID markdown … DO NOT use HTML tags!"). Instead it instructs the model to (a) reason with chain-of-thought, (b) when implementation is requested produce a numbered plan in plain English under `## The Plan` (no code snippets), (c) end every response with `<bolt-quick-actions>` containing `<bolt-quick-action type="implement|message|link|file" message="…" href="…" path="…">label</bolt-quick-action>` buttons so the user can one-click "Implement this plan" (which flips chatMode to 'build' and sends the message). Also redirects doc questions (token efficiency, prompting, mobile, Supabase, hosting) to support.bolt.new links via `type="link"` quick actions.
+   177→   - Build vs discuss is selected by `chatMode` in the request body, applied in `stream-text.ts`: `system: chatMode === 'build' ? systemPrompt : discussPrompt()`. The client toggles this via `setChatMode`.
+   178→
+   179→5. The chat client (Chat.client.tsx)
+   180→   - Uses `@ai-sdk/react`'s `useChat({ api: '/api/chat', body: {...}, sendExtraMessageFields: true, ... })`. The `body` is forwarded to the server on every request and carries: `apiKeys` (from `apiKeys` cookie), `files` (from `workbenchStore.files` — the WebContainer file map, so the server has project context), `promptId`, `contextOptimization`, `chatMode`, `designScheme`, `supabase` connection state, `maxLLMSteps` (from MCP settings).
+   181→   - Provider/model selection: stored in React state, persisted to `selectedModel`/`selectedProvider` cookies. They are NOT sent as separate fields; instead `sendMessage` prepends `[Model: ${model}]\n\n[Provider: ${provider.name}]\n\n` to the message text. The server's `extractPropertiesFromMessage` parses these headers back out and strips them. This is how the server knows which provider/model to use on each turn (and how a multi-turn conversation could in principle switch providers mid-thread).
+   182→   - File-modification injection: before `append`, `sendMessage` calls `workbenchStore.getModifiedFiles()` and, if any, wraps them via `filesToArtifacts(modifiedFiles, timestamp)` into a synthetic `<bolt_file_modifications>` artifact prepended to the user message — so the LLM sees the user's manual edits as part of the user turn.
+   183→   - First-message template flow: if `chatStarted === false` and `autoSelectTemplate` is on, calls `selectStarterTemplate({ message, model, provider })` (an LLM call that picks from STARTER_TEMPLATES) then `getTemplates(template, title)` (fetches the GitHub repo), seeds an initial user+assistant+hidden-user message trio, and uses `reload()` instead of `append()` so the starter-template assistant message becomes context.
+   184→   - Streaming→parser→workbench pipeline: on every `messages` update, `processSampledMessages` (a 50ms sampler) calls `parseMessages(messages, isLoading)` from `useMessageParser`. That hook iterates every message and calls `messageParser.parse(message.id, extractTextContent(message))`, which fires the artifact/action callbacks described in §3e, which in turn mutate `workbenchStore` (addArtifact, addAction, runAction). The parsed (artifact-stripped) text is stored in `parsedMessages[index]` and passed to `<BaseChat messages={messages.map((m,i) => m.role==='user' ? m : { ...m, content: parsedMessages[i]||'' })}>` so the chat UI shows prose without the raw `<boltArtifact>` XML.
+   185→   - Error handling: `onError` in useChat calls `handleError`, which JSON-parses the error message if possible, classifies it (`authentication`/`rate_limit`/`quota`/`network`/`unknown`), and surfaces an `llmErrorAlert` to the UI.
+   186→   - `data: chatData` from useChat carries the Vercel-AI-SDK data stream (progress annotations like `summary`/`context`/`response`, message annotations like `chatSummary`/`codeContext`/`usage`) — passed through to `<BaseChat data={chatData}>` for UI progress indicators.
+   187→
+   188→End-to-end pipeline summary (the 30-second version):
+   189→   user types "build a todo app"
+   190→   → Chat.client prepends [Model]/[Provider], appends to useChat
+   191→   → POST /api/chat with messages+files+chatMode='build'+apiKeys
+   192→   → api.chat.ts: createDataStream → optionally summarize+select-context (extra LLM calls) → call streamText wrapper
+   193→   → stream-text.ts: parse [Model]/[Provider] from last user msg, look up provider in PROVIDER_LIST, get LanguageModelV1 via provider.getModelInstance (uses API key from cookie/server env), build system prompt from PromptLibrary ('default' = getFineTunedPrompt) + context buffer + locked files
+   194→   → Vercel AI SDK streamText → token chunks flow back through createDataStream
+   195→   → TransformStream wraps reasoning parts in <div class="__boltThought__"> and re-emits as `0:` text parts
+   196→   → client useChat receives chunks, appends to assistant message.content
+   197→   → useMessageParser.parse() runs on every chunk: scans for <boltArtifact>/<boltAction>, fires onActionOpen/Stream/Close
+   198→   → workbenchStore.addAction/runAction → per-artifact ActionRunner executes file/shell/start/build/supabase against the in-browser WebContainer
+   199→   → editor + terminal + preview update live in the workbench UI
+   200→   → on finishReason='length', server auto-continues with CONTINUE_PROMPT (up to 2 segments)
+   201→
+   202→---
+   203→Task ID: ARCH-STORES
+   204→Agent: Explore (stores & persistence)
+   205→Task: Analyze bolt.diy state management and persistence layer (read-only)
+   206→
+   207→Work Log:
+   208→- Read /home/z/my-project/worklog.md (prior entry was UI-SCREENSHOTS; no architecture notes yet).
+   209→- Listed /home/z/bolt.diy/app/lib/stores/ (20 store files) and /home/z/bolt.diy/app/lib/persistence/ (8 files).
+   210→- Read stores: chat.ts, workbench.ts (945 lines, full), settings.ts (406 lines), files.ts (952 lines, key portions), editor.ts, terminal.ts, streaming.ts, theme.ts, previews.ts.
+   211→- Read persistence: db.ts, chats.ts, index.ts, types.ts, useChatHistory.ts (412 lines), localStorage.ts, lockedFiles.ts (512 lines).
+   212→- Read lib/runtime/action-runner.ts (head) and message-parser.ts (head) to understand how assistant-message tokens become file/shell actions.
+   213→- Read lib/hooks/useMessageParser.ts — the bridge between the parser and workbenchStore.
+   214→- Grepped / read app/components/chat/Chat.client.tsx around useChat, processSampledMessages, message send, onStreamingChange, storeMessageHistory, workbenchStore.getModifiedFiles/resetAllFileModifications.
+   215→- Verified the actual chat "message model" lives in the AI SDK's useChat + StreamingMessageParser, not in stores/chat.ts (which is a 7-line UI-flag map). Noted this misconception correction.
+   216→
+   217→Stage Summary:
+   218→
+   219→### 0. Important framing correction
+   220→The task description calls these "Zustand stores," but bolt.diy is almost entirely **nanostores** (atom/map/computed). Only ONE Zustand store exists: `useSettingsStore` (settings dialog open/close + selected tab) inside settings.ts. Everything else — chat, workbench, files, editor, terminal, previews, theme, streaming, providers — uses nanostores. Most workbench-related state is NOT in standalone store files at all; it lives as private fields on singleton classes (`WorkbenchStore`, `FilesStore`, `EditorStore`, `TerminalStore`, `PreviewsStore`, `ActionRunner`) that expose nanostores atoms/maps as public fields. Stores are instantiated as module singletons (e.g. `export const workbenchStore = new WorkbenchStore()`).
+   221→
+   222→### 1. Zustand/nanostores stores
+   223→
+   224→- **chat.ts** — `chatStore = map({ started, aborted, showChat })`. Just 3 UI flags for the chat session (whether a chat has started, was aborted, chat panel visible). NOT the message store — the message array lives in the AI SDK's `useChat` hook inside `Chat.client.tsx`.
+   225→- **workbench.ts** — The central orchestrator. `WorkbenchStore` class (singleton `workbenchStore`) composes four sub-stores: `FilesStore`, `EditorStore`, `PreviewsStore`, `TerminalStore` (all wired to the shared `webcontainer` promise). Public state: `artifacts: MapStore<Record<id, ArtifactState>>` (each ArtifactState holds its own `ActionRunner`), `showWorkbench` atom, `currentView` atom ('code'|'diff'|'preview'), `unsavedFiles: WritableAtom<Set<string>>`, three alert atoms (`actionAlert`, `supabaseAlert`, `deployAlert`), `modifiedFiles: Set<string>` (instance, not reactive), `artifactIdList: string[]`. Private `#globalExecutionQueue: Promise` serializes action execution; `#reloadedMessages: Set<string>` suppresses alert re-firing on chat reload. Key actions: `addArtifact`/`updateArtifact`, `addAction` (enqueues), `runAction(data, isStreaming)` (executes via ActionRunner, with a 100ms `actionStreamSampler` for streaming), file CRUD (delegates to FilesStore), `saveFile`/`saveAllFiles`/`resetAllFileModifications`, `downloadZip`, `syncFiles` (File System Access API), `pushToRepository` (GitHub via Octokit / GitLab via gitlabApiService). All atoms are preserved across Vite HMR via `import.meta.hot.data`.
+   226→- **settings.ts** — Mixed bag. `providersStore: map<ProviderSetting>` (per-provider config, persisted to `localStorage['provider_settings']`), `shortcutsStore`, six boolean atoms (latestBranch, autoSelectTemplate, contextOptimization, eventLogs, promptId, developerMode) each with localStorage persistence, `tabConfigurationStore` (persisted `bolt_tab_configuration`). On module load it calls `/api/configured-providers` to auto-enable locally-configured providers (Ollama/LMStudio/OpenAILike) tracked via `localStorage['auto_enabled_providers']`. The ONE Zustand store: `useSettingsStore` ({ isOpen, selectedTab, openSettings, closeSettings, setSelectedTab }).
+   227→- **files.ts** — `FilesStore` class. `files: MapStore<FileMap>` where `FileMap = Record<path, File|Folder|undefined>`; `File` = `{type:'file', content, isBinary, isLocked?, lockedByFolder?}`, `Folder` = `{type:'folder', isLocked?, lockedByFolder?}`. Tracks `#modifiedFiles: Map<path, originalContent>` (diffs to send back to LLM), `#deletedPaths: Set` (persisted `localStorage['bolt-deleted-paths']` to keep deletions sticky across reloads). Constructor boots WebContainer, calls `webcontainer.internal.watchPaths` on `${WORK_DIR}/**` (excludes node_modules/.git/package-lock.json) with a 100ms event buffer. CRUD: getFile/getFileOrFolder/saveFile (writes to WC FS + updates map + records original in #modifiedFiles)/createFile/createFolder/deleteFile/deleteFolder. Locks: lockFile/lockFolder/unlockFile/unlockFolder/isFileLocked/isFolderLocked — all delegate to `persistence/lockedFiles.ts`. Listens for URL changes via MutationObserver to reload locks when chat ID changes; periodic 30s lock refresh.
+   228→- **editor.ts** — `EditorStore` class. `documents: MapStore<EditorDocuments>` (path→{value, filePath, isBinary, scroll}), `selectedFile: WritableAtom<string|undefined>`, `currentDocument` computed. `setDocuments(files)` syncs from FilesStore (preserves scroll positions). `updateFile` refuses to edit locked files. `updateScrollPosition` for cursor restore.
+   229→- **terminal.ts** — `TerminalStore` class. `showTerminal` atom (default true). `#terminals: Array<{terminal, process}>` (user xterm instances) + `#boltTerminal = newBoltShellProcess()` (the shell ActionRunner uses). Methods: toggleTerminal, attachBoltTerminal, attachTerminal, detachTerminal, onTerminalResize.
+   230→- **streaming.ts** — Single `streamingState = atom<boolean>(false)`. Set by Chat.client.tsx's `onStreamingChange` callback.
+   231→- **theme.ts** — `themeStore = atom<Theme>` ('dark'|'light'), persisted `localStorage['bolt_theme']`, also sets `<html data-theme>` and syncs `bolt_user_profile`. `toggleTheme()` flips it and logs via logStore.
+   232→- **previews.ts** — `PreviewsStore` class (singleton through `usePreviewStore()`; WorkbenchStore instantiates its own). `previews = atom<PreviewInfo[]>` ({port, ready, baseUrl}). Listens to WebContainer `server-ready` + `port` events. Uses two `BroadcastChannel`s: `preview-updates` (cross-tab file-change → refresh) and `storage-sync-channel` (intercepts `localStorage.setItem` to mirror all localStorage across browser tabs). Debounced 300ms preview refresh by toggling `ready=false`→`true` on a `requestAnimationFrame`.
+   233→- Other stores (not read in depth, listed for completeness): profile, netlify, supabase, github/githubConnection, gitlabConnection, vercel, mcp, qrCodeStore, tabConfigurationStore, logs. These hold integration/connection state and are mostly atom-based with localStorage or cookie persistence.
+   234→
+   235→### 2. Persistence layer
+   236→
+   237→- **Storage split:** Chat messages + per-chat snapshots live in **IndexedDB** (`boltHistory` database, v2). Everything else (provider settings, theme, tab config, locked files, deleted paths, user profile, auto-enabled providers) lives in **localStorage**. Cookies hold `apiKeys`, `selectedModel`, `selectedProvider`, `githubToken`/`gitlabToken`/`githubUsername`/`gitlabUsername`, prompt cache.
+   238→- **db.ts** — Opens IndexedDB `boltHistory` v2. Two object stores: `chats` (keyPath `id`, indexes on `id` unique + `urlId` unique) and `snapshots` (keyPath `chatId`). API: `getAll`, `setMessages(db, id, messages, urlId?, description?, timestamp?, metadata?)` (upsert), `getMessages` (tries id-index then urlId-index), `getMessagesById/ByUrlId`, `deleteById` (deletes chat + its snapshot atomically), `getNextId` (max+1), `getUrlId` (de-dups urlId with `-2`, `-3` suffixes), `forkChat(db, chatId, messageId)` (slices messages up to messageId, creates new chat), `duplicateChat`, `createChatFromMessages`, `updateChatDescription`, `updateChatMetadata`, `getSnapshot/setSnapshot/deleteSnapshot`. Persistence can be fully disabled via `VITE_DISABLE_PERSISTENCE` env var.
+   239→- **chats.ts** — Parallel/legacy CRUD API (`getAllChats`, `getChatById`, `saveChat`, `deleteChat`, `deleteAllChats`) over the same `chats` store. Defines a `Chat`/`ChatMessage` type that's largely superseded by `ChatHistoryItem` + AI SDK `Message` in the live code path. Likely used by data-management UI / hooks (`useDataOperations`, `useIndexedDB`).
+   240→- **useChatHistory.ts** — The React hook binding chat to persistence. Module-level singletons: `db = await openDatabase()` (top-level await), `chatId = atom`, `description = atom`, `chatMetadata = atom`. The hook reads `mixedId` from Remix `useLoaderData`. On mount: `Promise.all([getMessages(db, mixedId), getSnapshot(db, mixedId)])`. If a snapshot exists whose `chatIndex` points at a message id, it splits the history: messages before the snapshot index become `archivedMessages` (still persisted, not shown), and a synthetic "Restore project from snapshot" user+assistant pair (both annotated `no-store` + `hidden`) is prepended to `initialMessages` — the synthetic assistant message re-emits the snapshot's file map as a `<boltArtifact>` so the WebContainer gets repopulated. Honors `?rewindTo=<messageId>` query param to truncate history. `storeMessageHistory(messages)`: filters out `no-store`-annotated messages, derives `urlId` from `firstArtifact.id` (navigates to `/chat/<urlId>` via `window.history.replaceState` — NOT Remix navigate, with a FIXME noting navigate breaks <Chat/>), extracts `chatSummary` from last assistant message's annotations, calls `takeSnapshot(lastMessageId, workbenchStore.files.get(), ..., chatSummary)` to write `{chatIndex, files, summary}` to IDB `snapshots`, then `setMessages(db, chatId, [...archivedMessages, ...messages], urlId, description, undefined, chatMetadata)`. Also exposes `updateChatMestaData` (typo'd name), `duplicateCurrentChat`, `importChat` (uses `createChatFromMessages` then `window.location.href` redirect), `exportChat` (downloads JSON blob).
+   241→- **localStorage.ts** — thin `getLocalStorage(key)` / `setLocalStorage(key, value)` JSON wrappers; `isClient` SSR guard.
+   242→- **lockedFiles.ts** — Lock store in `localStorage['bolt.lockedFiles']` = `LockedItem[]` (`{chatId, path, isFolder}`). Locks are **scoped per chatId** so switching projects doesn't cross-contaminate. Architecture: `lockedItemsCache: LockedItem[] | null` + `lockedItemsMap: Map<chatId, Map<path, LockedItem>>` for O(1) per-chat lookups. Writes debounced 300ms. `addLockedItem/removeLockedItem`, plus compat wrappers `addLockedFile/addLockedFolder/removeLockedFile/removeLockedFolder`. Lock checking: `isFileLocked` checks direct lock then walks parent path segments for folder locks (`checkParentFolderLocks`); `isFolderLocked` similar; `isPathInLockedFolder`. `getLockedItemsForChat` returns array via the per-chat map. `migrateLegacyLocks` upgrades old lock entries lacking `chatId`/`isFolder` to current format using the current chat id. `batchLockItems/batchUnlockItems` for bulk ops. Cross-tab sync via `window.addEventListener('storage')` → `clearCache()`.
+   243→- **types.ts** — `Snapshot { chatIndex: string; files: FileMap; summary?: string }`. The `files` field is a full `FileMap` (same type as FilesStore.files), so a snapshot is a complete FS checkpoint.
+   244→- **ChatDescription.client.tsx** — inline editor component for the chat title (calls `updateChatDescription`). Not read.
+   245→
+   246→### 3. Store interconnection / data flow (message → preview)
+   247→
+   248→1. **User sends a message.** `BaseChat` textarea → `sendMessage` in `Chat.client.tsx`. Before calling AI SDK `append()`, it calls `workbenchStore.getModifiedFiles()` — if the user manually edited files since the last assistant turn, those edits are serialized into a `<boltArtifact>` of file actions and prepended to the user message text (prefixed with `[Model: ...]\n\n[Provider: ...]\n\n`), so the LLM sees user changes. Then `workbenchStore.resetAllFileModifications()` clears the diff tracker. `chatStore.setKey('started', true)`; on streaming start, `onStreamingChange` sets `streamingState.set(true)`.
+   249→2. **API call.** `useChat({ api: '/api/chat', body: { apiKeys, files, promptId, contextOptimization, chatMode, designScheme, supabase, maxLLMSteps }, sendExtraMessageFields: true, initialMessages })` POSTs. `files` is the live `workbenchStore.files` snapshot — the entire current file map is sent to the server each turn.
+   250→3. **Token streaming.** `useChat` updates `messages: Message[]` incrementally. A `useEffect([messages, isLoading, parseMessages])` calls `processSampledMessages` → `parseMessages(messages, isLoading)` from the `useMessageParser` hook.
+   251→4. **Parsing.** `useMessageParser` holds a singleton `EnhancedStreamingMessageParser` with callbacks wired directly to `workbenchStore`:
+   252→   - `onArtifactOpen` → `workbenchStore.showWorkbench.set(true)` + `workbenchStore.addArtifact(data)` (creates `ArtifactState` with a fresh `ActionRunner`).
+   253→   - `onActionOpen` — for **file** actions only → `workbenchStore.addAction(data)` (enqueues onto `#globalExecutionQueue`). Shell/build/start actions wait for close.
+   254→   - `onActionStream` → `workbenchStore.runAction(data, isStreaming=true)` → goes through `actionStreamSampler` (100ms `createSampler`) → `_runAction` updates the editor document live as content streams; file is NOT saved yet.
+   255→   - `onActionClose` — for non-file actions, `addAction(data)` first; then always `runAction(data, false)`.
+   256→5. **Action execution (`WorkbenchStore._runAction`).** For a `file` action: selects the file in the editor, switches `currentView` to 'code', updates the editor doc; when `!isStreaming` calls `filesStore.saveFile(filePath, content)` (writes to WebContainer FS, updates `files` map, records original in `#modifiedFiles`), then `artifact.runner.runAction(data)` and `resetAllFileModifications()`. For `shell`/`start`/`build`/`supabase` actions: delegates to `ActionRunner.runAction` which spawns processes in the WebContainer via the bolt terminal; status flows pending→running→complete/failed; alerts bubble up through `onAlert`/`onSupabaseAlert`/`onDeployAlert` callbacks to the workbench alert atoms (suppressed if messageId is in `#reloadedMessages`).
+   257→6. **File system → file map.** WebContainer FS writes fire `watchPaths` events → `FilesStore.#processEventBuffer` (100ms buffer) updates the `files` map. The editor re-syncs via `setDocuments`.
+   258→7. **Preview update.** When a dev server starts inside WebContainer, it fires `server-ready` (port, url) and `port` (open/close) events. `PreviewsStore.#init` listens: adds/updates a `PreviewInfo` in the `previews` atom, broadcasts via `BroadcastChannel('preview-updates')` to other tabs. The preview iframe component subscribes to `previews` and renders. File changes during dev trigger `refreshPreview(previewId)` (300ms debounce, toggles `ready` to force iframe reload). Cross-tab localStorage is mirrored via the `storage-sync-channel` BroadcastChannel + the patched `localStorage.setItem`.
+   259→8. **Persistence.** When streaming finishes (`onFinish`) and `messages` updates, the same `useEffect` triggers `storeMessageHistory(messages)` which writes the full message array (minus `no-store`-tagged synthetic messages) + a fresh snapshot to IndexedDB.
+   260→
+   261→### 4. The chat store specifically (message model, streaming, action queueing)
+   262→
+   263→The `stores/chat.ts` file is **not** the chat brain — it's a 3-flag UI helper. The actual chat runtime is distributed across four pieces:
+   264→
+   265→- **Message model** — Vercel AI SDK `Message` type (`{id, role: 'user'|'assistant'|'system', content: string, parts?: UIPart[], annotations?: JSONValue[]}`). The live `messages` array is held by `useChat` in `Chat.client.tsx` (NOT in any nanostore). Assistant `content` is a raw string containing prose interleaved with XML-like tags: `<boltArtifact id="..." title="..." type="...">` … `<boltAction type="file" filePath="...">CONTENT</boltAction>` … `<boltAction type="shell">CMD</boltAction>` … `</boltArtifact>`. Annotations carry things like `no-store`, `hidden`, and `chatSummary` (for snapshot summaries).
+   266→- **Streaming** — `useChat` returns `isLoading` and incrementally appends tokens to the last assistant message. `useMessageParser.parseMessages` re-parses each message on every change; the parser is stateful per `messageId` (tracks `position`, `insideArtifact`, `insideAction`, `actionId` counter) so it only processes the delta since the last call — it does NOT re-emit already-seen tags. In dev mode (`import.meta.env.DEV`) and when `!isLoading`, the parser resets between calls to re-render cleanly. The parser's `onActionStream` callback fires for each chunk of an in-progress file action, feeding `workbenchStore.runAction(data, isStreaming=true)`.
+   267→- **Action queueing & execution** — Two layers of queue:
+   268→  1. `WorkbenchStore.#globalExecutionQueue: Promise<void>` — a single serial chain. `addToExecutionQueue(cb)` does `queue = queue.then(() => cb())`. `addAction` and `runAction` (non-streaming) both enqueue, guaranteeing file writes and shell commands run in arrival order, never concurrently.
+   269→  2. `ActionRunner.#currentExecutionPromise: Promise<void>` — per-artifact serial chain inside `runAction`, so actions within one artifact also serialize.
+   270→  3. `actionStreamSampler = createSampler(fn, 100)` — coalesces streaming `onActionStream` callbacks so the editor only repaints every 100ms max, regardless of token rate.
+   271→- **Action state** — `ActionRunner.actions: MapStore<Record<actionId, ActionState>>`. `ActionState = BoltAction & {status: 'pending'|'running'|'complete'|'aborted'|'failed', executed, abort: ()=>void, abortSignal}` (or `failed` variant with `error`). `addAction` creates a pending state + AbortController; `runAction` flips to running, executes (file→WC FS write; shell→`BoltShell` exec; build/start→process spawn with alert on non-zero exit), then complete/failed. The `abort()` method on the chat-level "Stop" button calls `workbenchStore.abortAllActions()` (currently a TODO stub) + `stop()` from `useChat`.
+   272→- **Chat ↔ workbench file relationship** — Messages are the durable, persisted log (IndexedDB `chats` store). The workbench `files` map is the live WebContainer FS state. Two bridges connect them:
+   273→  - **Forward (assistant → files):** the parser extracts `<boltAction type="file" filePath>` tags and writes content into the WebContainer via `FilesStore.saveFile`, which both updates the FS and the `files` map.
+   274→  - **Reverse (user edits → next message):** on each user send, `workbenchStore.getModifiedFiles()` reads `#modifiedFiles` (a `Map<path, originalContent>` populated whenever `saveFile` detects a change from the original), serializes changed files into a synthetic `<boltArtifact>` prepended to the user message, then `resetAllFileModifications()`.
+   275→  - **Snapshot/rewind:** `useChatHistory.takeSnapshot(lastMessageId, workbenchStore.files.get(), ..., chatSummary)` writes a complete `FileMap` checkpoint to IDB keyed by chatId. On reload, if a snapshot exists at message N, messages 0..N are archived (hidden) and a synthetic assistant message re-emits the snapshot files as a fresh `<boltArtifact>` so the WebContainer rebuilds. `?rewindTo=<messageId>` truncates further.
+   276→
+   277→
+   278→---
+   279→Task ID: ARCH-WORKBENCH
+   280→Agent: Explore (workbench & WebContainer)
+   281→Task: Analyze bolt.diy workbench, WebContainer, editor, terminal, preview, deploy/git (read-only)
+   282→
+   283→Work Log:
+   284→- Read /home/z/my-project/worklog.md (prior sections: UI-SCREENSHOTS, ARCH-LLM, ARCH-STORES). Re-used ARCH-STORES notes on WorkbenchStore/FilesStore/EditorStore/PreviewsStore/TerminalStore and the message→file→preview data flow.
+   285→- Read /home/z/bolt.diy/app/lib/webcontainer/index.ts (66 lines) + auth.client.ts (7 lines). Confirmed auth.client.ts is dead code (re-exports `auth`/`AuthAPI` from @webcontainer/api, no consumer).
+   286→- Read /home/z/bolt.diy/app/utils/constants.ts (WORK_DIR_NAME='project', WORK_DIR='/home/project'). Located /home/z/bolt.diy/public/inspector-script.js (291 lines, preview-time element-inspector script).
+   287→- Read workbench components: Workbench.client.tsx (529 lines), EditorPanel.tsx (187), FileTree.tsx (923, full), Preview.tsx (1050, full), PortDropdown.tsx (92), Inspector.tsx (127), InspectorPanel.tsx (147), terminal/Terminal.tsx (132), terminal/TerminalManager.tsx (69), terminal/TerminalTabs.tsx (278).
+   288→- Read editor: CodeMirrorEditor.tsx (562, full). Skimmed editor.ts (114) for the documents/selectedFile wiring.
+   289→- Read shell layer: app/utils/shell.ts (385, full) — newShellProcess + BoltShell class with OSC-code protocol.
+   290→- Read terminal store: app/lib/stores/terminal.ts (69, full), previews.ts (314, full).
+   291→- Read workbench store head (lines 1-280) + pushToRepository (681-941) of workbench.ts.
+   292→- Read action-runner.ts snippets: #runShellAction/#runStartAction (250-309), #runFileAction head (311-329), #runBuildAction spawn (380-478) — to confirm how shells, file writes, and `npm run build` are spawned in WebContainer.
+   293→- Read deploy: DeployButton.tsx (278), NetlifyDeploy.client.tsx (250), VercelDeploy.client.tsx (239), GitHubDeploy.client.tsx (175), GitLabDeploy.client.tsx (head), GitHubDeploymentDialog.tsx (head + 320-419 Octokit push sequence).
+   294→- Read git: app/routes/git.tsx (26), app/components/git/GitUrlImport.client.tsx (148), app/lib/hooks/useGit.ts (446, full) — isomorphic-git + WebContainer fs adapter.
+   295→- Read routes: chat.$id.tsx (9), webcontainer.connect.$id.tsx (33), webcontainer.preview.$id.tsx (98).
+   296→
+   297→Stage Summary:
+   298→
+   299→### 1. WebContainer integration
+   300→
+   301→- **Boot module** (`app/lib/webcontainer/index.ts`): exports `webcontainer: Promise<WebContainer>` and `webcontainerContext: { loaded: boolean }`. On SSR the promise is a noop (never resolves). On client it calls `WebContainer.boot({ coep: 'credentialless', workdirName: WORK_DIR_NAME, forwardPreviewErrors: true })`. WORK_DIR_NAME = `'project'` so the in-WC cwd is `/home/project`.
+   302→- **Singleton**: stored in `import.meta.hot?.data.webcontainer` so Vite HMR reuses the same booted instance. The same module-level promise is imported everywhere (`import { webcontainer } from '~/lib/webcontainer'`). `webcontainerContext.loaded = true` is set after boot, used as a readiness flag.
+   303→- **COEP**: boot uses `coep: 'credentialless'`, which requires the host page to send `Cross-Origin-Embedder-Policy: credentialless` + `Cross-Origin-Opener-Policy: same-origin`. The WC preview iframe host is `<id>.local-credentialless.webcontainer-api.io`.
+   304→- **Auth/cookie flow — none today.** `auth.client.ts` just re-exports `{ auth, AuthAPI }` from `@webcontainer/api` and **nothing imports it**. WebContainer.boot is anonymous; no tokens, no cookies, no quota gating in current code. The file is kept for future StackBlitz auth.
+   305→- **Inspector injection**: immediately after boot, fetches `/inspector-script.js` (static asset from /public, 291 lines) and calls `webcontainer.setPreviewScript(inspectorScript)` — this script runs inside every preview iframe and posts `INSPECTOR_HOVER/CLICK/LEAVE` messages back to the parent (consumed by `Inspector.tsx`).
+   306→- **Preview error forwarding**: `webcontainer.on('preview-message', …)` filters for `PREVIEW_UNCAUGHT_EXCEPTION` / `PREVIEW_UNHANDLED_REJECTION` and pushes a `workbenchStore.actionAlert` (type `'preview'`) with the cleaned stack trace via `cleanStackTrace`.
+   307→- **File I/O**: goes through `webcontainer.fs.readFile/writeFile/mkdir/readdir/rm`. `FilesStore` (see ARCH-STORES) wraps these and uses `webcontainer.internal.watchPaths('${WORK_DIR}/**', { excludes: ['node_modules', '.git', 'package-lock.json'] })` with a 100ms event buffer to keep the `files` map in sync.
+   308→- **Process spawning**: `webcontainer.spawn(cmd, args, { terminal: { cols, rows } })`. Two patterns:
+   309→  - Interactive shells: `webcontainer.spawn('/bin/jsh', ['--osc'], …)` — jsh emits OSC escape codes `\x1b]654;<code>\x07` (`interactive`, `prompt`, `exit=<sessionId>:<code>`) used by `BoltShell` (see §2) to detect command boundaries.
+   310→  - Detached builds: `ActionRunner.#runBuildAction` calls `webcontainer.spawn('npm', ['run', 'build'])`, pipes `process.output` into a `WritableStream` to accumulate text, awaits `process.exit`, then probes `dist`/`build`/`out`/`output`/`.next`/`public` for the build directory.
+   311→
+   312→### 2. Workbench component
+   313→
+   314→- **Layout** (`Workbench.client.tsx`): only renders when `chatStarted`. A framer-motion `motion.div` animates width 0↔`var(--workbench-width)` on `showWorkbench`. Inside: a fixed-positioned card with a header bar and three absolutely-positioned `View` panels that slide horizontally based on `selectedView` (`'code'|'diff'|'preview'`) via a 3-way `Slider`. Header buttons are contextual: in code view → Export Chat, Sync (File System Access API directory sync via `workbenchStore.syncFiles(handle)`), Toggle Terminal; in diff view → `FileModifiedDropdown` (per-file +N/-N stats computed by `diffLines`). The view auto-flips to `'preview'` once `hasPreview` becomes true. Below the header, the `<EditorPanel>`/`<DiffView>`/`<Preview>` panels share a `useEffect([files]) → workbenchStore.setDocuments(files)` bridge so the editor stays in sync with the FS map.
+   315→- **EditorPanel** (`EditorPanel.tsx`): vertical `react-resizable-panels` `PanelGroup`. Top: horizontal `PanelGroup` = [collapsible left sidebar | CodeMirror]. Bottom: `<TerminalTabs>`. Sidebar uses Radix `Tabs.Root` with three tabs: **Files** (`<FileTree>`), **Search** (`<Search>`), **Locks** (`<LockManager>`). PanelHeader shows `<FileBreadcrumb>` + Save/Reset buttons (visible only when current doc has unsaved changes). CodeMirror receives `editable={!isStreaming && editorDocument !== undefined}` — editing is locked while the AI streams.
+   316→- **FileTree** (`FileTree.tsx`): builds a flat sorted node list from `FileMap` via `buildFileList` (depth-first, folders-before-files, natural-order names). Hidden by default: `/node_modules/`, `/.next`, `/.astro`. Each node uses `NodeButton` indented `6 + depth*8px`. Files show diff stats (+green/-red via `diffLines`), a lock icon (`workbenchStore.isFileLocked`), and an orange dot for unsaved changes. `FileContextMenu` (Radix ContextMenu): New File / New Folder (inline `InlineInput`), Copy path / Copy relative path, Lock/Unlock File or Folder, Delete. Drag-and-drop file upload reads `Uint8Array` and calls `workbenchStore.createFile(path, binary)`.
+   317→- **Preview** (`Preview.tsx`, 1050 lines): toolbar (reload, selection toggle, address bar = `PortDropdown` + path input, device-mode toggle, Expo QR button when `expoUrlAtom` set, inspector toggle, fullscreen, "new window options" dropdown). State: `activePreviewIndex`, `iframeUrl`, `displayPath`, `isDeviceModeOn`, `widthPercent` (drag-resize in device mode), `isLandscape`, `showDeviceFrameInPreview`, `isInspectorMode`, `isSelectionMode` (screenshot). 12 device presets in `WINDOW_SIZES` (iPhone SE → 4K Display). Iframe sandbox = `allow-scripts allow-forms allow-popups allow-modals allow-storage-access-by-user-activation allow-same-origin`, `allow="cross-origin-isolated"`. When multiple previews exist and the user hasn't manually selected one, auto-selects the lowest port. Reload = reassigning `iframe.src`. Listens to `message` events for `INSPECTOR_READY`/`INSPECTOR_CLICK`. "Open in new window" parses the `previewId` regex out of `activePreview.baseUrl` and opens `/webcontainer/preview/<id>` (see §5).
+   318→- **PortDropdown** (`PortDropdown.tsx`): sorted-by-port list of `PreviewInfo[]` from PreviewsStore; selecting one sets `activePreviewIndex` (preserving original index, not sorted) and flips `hasSelectedPreview` ref to disable auto-min-port behavior.
+   319→- **Inspector** (`Inspector.tsx`): pure overlay. Listens for `INSPECTOR_HOVER`/`INSPECTOR_CLICK`/`INSPECTOR_LEAVE` postMessages from the iframe, renders a fixed blue box at the hovered element's rect (translated to document coords by adding `iframe.getBoundingClientRect()`). On click calls `onElementSelect(elementInfo)`. Posts `INSPECTOR_ACTIVATE` true/false to `iframe.contentWindow` on activation changes. (The script inside the iframe is `/inspector-script.js` injected via `setPreviewScript` at boot.) `InspectorPanel.tsx` is the side panel showing styles/computed/box-model tabs of the selected element.
+   320→- **Terminal stack**:
+   321→  - `terminal/Terminal.tsx`: xterm.js `XTerm` + `FitAddon` + `WebLinksAddon`, `forwardRef<TerminalRef>`. Creates the terminal on mount, observes resize via `ResizeObserver` (→ `fitAddon.fit()` + `onTerminalResize(cols, rows)`). Imperative handle exposes `reloadStyles()` and `getTerminal()`.
+   322→  - `terminal/TerminalManager.tsx`: headless utility — handles Ctrl/Cmd+V paste via `navigator.clipboard.readText()` → `terminal.paste()`, and auto-focuses the terminal when active.
+   323→  - `terminal/TerminalTabs.tsx`: tab strip with a permanent unclosable "Bolt Terminal" (index 0) + up to 3 user terminals (`MAX_TERMINALS = 3`). Tab 0's `onTerminalReady` → `workbenchStore.attachBoltTerminal(terminal)`; tabs ≥1 → `workbenchStore.attachTerminal(terminal)`. Reset button clears + re-attaches. Collapse/expand is synced to `workbenchStore.showTerminal` (with a `terminalToggledByShortcut` ref to break feedback loops with the keyboard shortcut emitter).
+   324→  - `TerminalStore.attachBoltTerminal` → `BoltShell.init(wc, terminal)`: spawns `/bin/jsh --osc` and **tees the output three ways**: streamA → terminal write (+OSC `interactive` detection), streamC → `commandStream` reader (used by `executeCommand` to wait for `exit` OSC), streamD → background Expo-URL watcher (regex `exp://…` → sets `expoUrlAtom` for the QR modal). `terminal.onData` is piped to jsh's `input` writer.
+   325→  - `TerminalStore.attachTerminal` → `newShellProcess(wc, terminal)`: simpler spawn of `/bin/jsh --osc` without teeing; single output stream → terminal write, `terminal.onData` → input.write.
+   326→  - **BoltShell** (`app/utils/shell.ts`): what `ActionRunner` uses for `shell`/`start` actions. `executeCommand(sessionId, cmd, abort?)`: writes `\x03` (Ctrl+C) to interrupt any in-flight command, awaits `prompt` OSC, writes `cmd + '\n'`, awaits `exit=<sid>:<code>` OSC, returns `{ output, exitCode }` after `cleanTerminalOutput()`. Tracks `executionState` atom `{ sessionId, active, executionPrms, abort }`.
+   327→
+   328→### 3. Editor (CodeMirror)
+   329→
+   330→- `CodeMirrorEditor.tsx` wraps CodeMirror 6 `EditorView` in `memo`. Uses two `Compartment`s — `languageCompartment` and `envMaskingCompartment` — so language support and env-secret masking can be reconfigured without rebuilding the state.
+   331→- **Per-file state cache**: `editorStatesRef: Map<string, EditorState>` keyed by file path. Switching files just calls `view.setState(cachedState)`; on first encounter, `newEditorState(content, theme, settings, …)` builds the state with extensions: history, default+history+search keymap, `Mod-s` → `onSaveRef`, `Tab` → `acceptCompletion`, custom `indentKeyBinding`, autocompletion, line numbers, foldGutter (custom caret icons), bracket matching, `editableStateField` + `editableTooltipField` (drives readOnly + tooltip "Cannot edit file while AI response is being generated" / "This file is locked"), `EditorState.readOnly.from(editableStateField)`, and `createEnvMaskingExtension(() => docRef.current?.filePath)`.
+   332→- **Streaming live updates**: When the LLM streams a `<boltAction type="file" filePath="…">`, the parser's `onActionStream` → `workbenchStore.runAction(data, isStreaming=true)` → `actionStreamSampler` (100ms `createSampler`) → `_runAction` calls `editorStore.updateFile(filePath, content)` which `setKey`s the documents map → the `currentDocument` computed atom updates → the CodeMirror `useEffect([doc?.value, editable, doc?.filePath, autoFocusOnDocumentChange])` fires → `setEditorDocument` dispatches a transaction replacing the entire doc (`changes: { from: 0, to: length, insert: doc.value }`, `selection: { anchor: 0 }`). So the editor repaints new streamed content every ~100ms during streaming. The `editable` prop is forced to `!isStreaming`, so user edits are blocked while AI writes.
+   333→- **File lock integration**: `setEditorDocument` checks `isFileLocked(filePath, currentChatId)`; if locked, dispatches `editableStateEffect.of(false)` to flip readOnly and show the "This file is locked" tooltip.
+   334→- **Scroll restoration**: `doc.scroll?.line/column` (precise cursor restore) or `top/left` (pixel scroll) is preserved across file switches via `EditorStore.updateScrollPosition`.
+   335→- **Save flow**: `onEditorChange` → 150ms debounce → `workbenchStore.setCurrentDocumentContent(content)` (updates doc + maintains `unsavedFiles` set). `Mod-s` → `onFileSave` → `workbenchStore.saveCurrentDocument()` → `filesStore.saveFile(path, doc.value)` (writes to WC FS + records `#modifiedFiles` diff entry) → `previewStore.refreshAllPreviews()`.
+   336→
+   337→### 4. Deploy & Git
+   338→
+   339→- **Deploy dropdown** (`DeployButton.tsx`): Radix dropdown with Netlify / Vercel / GitHub / GitLab / Cloudflare (disabled — "Coming Soon"). Each option disabled when not connected, no active preview, or streaming. The four deploy hooks share an identical pattern:
+   340→  1. Verify connection token + `chatId`.
+   341→  2. Add a synthetic `'standalone'` artifact (`deploy-<provider>-project`) to `workbenchStore.artifacts` for visual progress.
+   342→  3. Run `npm run build` via `artifact.runner.addAction/runAction({ type: 'build', content: 'npm run build' })` — `ActionRunner.#runBuildAction` spawns `webcontainer.spawn('npm', ['run', 'build'])`, captures output, detects build dir (`dist`/`build`/`out`/`output`/`.next`/`public`), stores `buildOutput = { path, exitCode, output }`, fires deploy alerts at each stage.
+   343→  4. If build fails, abort with `formatBuildFailureOutput(output)`.
+   344→  5. Walk the build dir with `webcontainer.fs.readdir(..., { withFileTypes: true })` recursively, `readFile(fullPath, 'utf-8')` each file, strip build-path prefix → `Record<deployPath, content>`.
+   345→  6. POST to a server route:
+   346→     - **Netlify** (`/api/netlify-deploy` body `{ siteId?, files, token, chatId }`). Server returns `{ deploy, site }`. Client polls `https://api.netlify.com/api/v1/sites/{siteId}/deploys/{deployId}` up to 20× (1s apart) for state `ready`/`uploaded`. Site ID cached in `localStorage['netlify-site-{chatId}']`.
+   347→     - **Vercel** (`/api/vercel-deploy` body `{ projectId?, files, sourceFiles, token, chatId }` — `sourceFiles` = all project files for framework detection). Project ID cached in `localStorage['vercel-project-{chatId}']`.
+   348→     - **GitHub**: hook does NOT auto-push. It returns `{ success, files, projectName }` and `DeployButton` opens `GitHubDeploymentDialog`.
+   349→     - **GitLab**: same pattern → opens `GitLabDeploymentDialog`.
+   350→- **GitHub push** (`GitHubDeploymentDialog.tsx` + `workbenchStore.pushToRepository('github', …)`): uses Octokit. Get-or-create repo (`octokit.repos.get` → 404 → `octokit.repos.create({ name, private, auto_init: true })`). For each file: `octokit.git.createBlob` → collect blob SHAs → `octokit.git.createTree({ base_tree: latestCommitSha, tree: blobs })` → `octokit.git.createCommit({ message, tree, parents: [latestCommitSha] })` → `octokit.git.updateRef({ ref: 'heads/main', sha: newCommitSha })`. Retry logic for visibility-change race (3s delay + exponential backoff). Auth from cookies `githubToken` / `githubUsername` (or params).
+   351→- **GitLab push** (`workbenchStore.pushToRepository('gitlab', …)`): dynamically imports `~/lib/services/gitlabApiService`. `getProject(owner, repoName)` → `createProject(repoName, isPrivate)` if missing → `createBranch` if missing → for each file, `getFile` to decide `create` vs `update` action → `commitFiles(repo.id, { branch, commit_message, actions: [...] })` (GitLab commits API supports batched create/update in one commit). Auth from cookies `gitlabToken` / `gitlabUsername`.
+   352→- **Clone from GitHub**: `app/routes/git.tsx` (`/git` route) renders `<GitUrlImport />` inside `ClientOnly`. `GitUrlImport.client.tsx` reads `?url=`, calls `useGit().gitClone(url)`:
+   353→  - `useGit` (`app/lib/hooks/useGit.ts`) wraps `isomorphic-git` + `isomorphic-git/http/web` against a custom `fs` adapter that proxies to `webcontainer.fs`. Quirks: `stat` reads the parent dir and finds the entry; `.git/index` is faked as a 12-byte file; `symlink`/`readlink` throw EPERM/EINVAL; `chmod` is a no-op. Auth from cookies (`git:<domain>` = `{ username, password }`), with `onAuth` prompt fallback, `corsProxy: '/api/git-proxy'`, `depth: 1, singleBranch: true`.
+   354→  - After clone, files are read from an in-memory `fileData` ref, filtered through an `ignore` set (node_modules, .git, dist, build, .next, images, logs, etc.), and a synthetic assistant `<boltArtifact>` message is constructed with one `<boltAction type="file" filePath="…">content</boltAction>` per file. `detectProjectCommands` infers install/run commands from package.json; `createCommandsMessage` builds a setup system message. Then `importChat('Git Project:<name>', [filesMessage, userSetupMessage, commandsMessage], { gitUrl })` creates a new chat in IndexedDB and the normal replay path writes files into the WebContainer.
+   355→
+   356→### 5. Routes
+   357→
+   358→- **`chat.$id.tsx`** (9 lines): the loader returns `json({ id: params.id })` and the default export re-exports `_index.tsx`. So `/chat/:id` and `/` render the same `Index` component. Loading-by-id is entirely client-side: `useChatHistory` reads `useLoaderData().id` as `mixedId`, looks up the chat in IndexedDB (by `id` then `urlId`), loads messages + snapshot, and synthesizes the restore-from-snapshot assistant message if a snapshot exists. The route is just a URL marker — Remix does not fetch chat data server-side.
+   359→- **`webcontainer.connect.$id.tsx`**: server route returning a tiny HTML page that loads `@webcontainer/api/dist/connect.js` from jsdelivr and calls `setupConnect({ editorOrigin: 'https://stackblitz.com' })`. This is the StackBlitz-side "connect to a WebContainer running in another tab" bridge — used by developers who want to attach the StackBlitz.com editor to a WebContainer booted by bolt.diy for debugging. Not part of the normal user flow; `auth.client.ts` exists to support this kind of integration but is currently unused.
+   360→- **`webcontainer.preview.$id.tsx`**: standalone full-window preview route (`/webcontainer/preview/:id`). Loader returns `{ previewId }`. Component builds `https://${previewId}.local-credentialless.webcontainer-api.io`, sets it as iframe `src`, and listens on the `preview-updates` BroadcastChannel for `refresh-preview`/`file-change` messages targeted at this `previewId` — on receipt, reloads the iframe (`src = ''` then rAF → `src = url`). Used by the "Open in new window" action in `Preview.tsx` (parses `previewId` out of `activePreview.baseUrl` via the regex `^https?://([^.]+)\.local-credentialless\.webcontainer-api\.io`).
+   361→
+   362→### How it all connects (end-to-end)
+   363→
+   364→1. App loads → `webcontainer` promise boots `/home/project`, injects inspector script, subscribes to preview errors. `WorkbenchStore` constructor wires `FilesStore`/`EditorStore`/`PreviewsStore`/`TerminalStore` all to that same promise.
+   365→2. User sends a chat message → LLM streams assistant tokens → `useMessageParser` extracts `<boltAction>` tags → file actions write to `webcontainer.fs` (via FilesStore) and update the editor live via the `currentDocument` atom → `watchPaths` re-syncs the `files` map → shell/start actions run in the BoltShell via `BoltShell.executeCommand` (jsh OSC protocol).
+   366→3. When a dev server starts in the WC, `server-ready`/`port` events fire → `PreviewsStore` adds a `PreviewInfo` → `Preview.tsx` reacts → iframe `src = baseUrl`. File writes during dev broadcast `file-change` over `BroadcastChannel('preview-updates')` → 300ms-debounced iframe refresh (toggles `ready` false→true on rAF).
+   367→4. User edits a file → CodeMirror `onChange` (150ms debounce) → `workbenchStore.setCurrentDocumentContent` → `unsavedFiles` set updates → Save button appears → on save, `FilesStore.saveFile` writes to WC FS and records the original in `#modifiedFiles`; next user message prepends those diffs as a synthetic `<boltArtifact>` so the LLM sees manual edits.
+   368→5. Deploy → `npm run build` runs in WC → build dir walked via `webcontainer.fs` → files POSTed to `/api/netlify-deploy` or `/api/vercel-deploy`, or pushed via Octokit/GitLab API (GitHub/GitLab create blobs→tree→commit→updateRef, or GitLab batched commit).
+   369→
+   370→---
+   371→Task ID: FINAL-SYNTHESIS
+   372→Agent: main (Z.ai Code orchestrator)
+   373→Task: Synthesize full read-only understanding of bolt.diy for future editing
+   374→
+   375→Work Log:
+   376→- Verified dev server still running on port 3000 (PID 3574, PPID=1, persistent)
+   377→- Read root.tsx, _index.tsx, BaseChat.tsx, Header.tsx, api.chat.ts directly
+   378→- Reviewed screenshots: ui-01-home-desktop.png, ui-02-settings.png, ui-03-prompt-clicked.png, ui-04-model-selector.png, ui-05-mobile.png
+   379→- Consolidated findings from ARCH-STORES, ARCH-LLM, ARCH-WORKBENCH sub-agent reports
+   380→
+   381→Stage Summary:
+   382→- Complete architectural map produced (see report delivered to user)
+   383→- No files were modified during this read-only analysis pass
+   384→- App is fully understood and ready for editing when requested
+   385→

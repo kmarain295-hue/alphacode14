@@ -1,0 +1,402 @@
+/home/z/my-project/app/lib/runtime/action-runner.ts:4:import type { ActionAlert, BoltAction, DeployAlert, FileHistory, SupabaseAction, SupabaseAlert } from '~/types/actions';
+/home/z/my-project/app/lib/runtime/action-runner.ts:8:import type { BoltShell } from '~/utils/shell';
+/home/z/my-project/app/lib/runtime/action-runner.ts:14:export type BaseActionState = BoltAction & {
+/home/z/my-project/app/lib/runtime/action-runner.ts:21:export type FailedActionState = BoltAction &
+/home/z/my-project/app/lib/runtime/action-runner.ts:69:  #shellTerminal: () => BoltShell;
+/home/z/my-project/app/lib/runtime/action-runner.ts:79:    getShellTerminal: () => BoltShell,
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:32:    ])('should correctly parse chunks and strip out bolt artifacts (%#)', (input, expected) => {
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:42:      ['Foo bar <bolt', 'Foo bar '],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:43:      ['Foo bar <bolta', 'Foo bar <bolta'],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:44:      ['Foo bar <boltA', 'Foo bar '],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:45:      ['Foo bar <boltArtifacs></boltArtifact>', 'Foo bar <boltArtifacs></boltArtifact>'],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:46:      ['Before <oltArtfiact>foo</boltArtifact> After', 'Before <oltArtfiact>foo</boltArtifact> After'],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:47:      ['Before <boltArtifactt>foo</boltArtifact> After', 'Before <boltArtifactt>foo</boltArtifact> After'],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:48:    ])('should correctly parse chunks and strip out bolt artifacts (%#)', (input, expected) => {
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:56:        'Some text before <boltArtifact title="Some title" id="artifact_1">foo bar</boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:64:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:66:          ' title="Some title" id="artifact_1" type="bundled" >foo</boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:75:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:80:          'foo</boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:89:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:93:          'o</boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:102:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:108:          '/boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:117:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:121:          '/boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:129:        'Before <boltArtifact title="Some title" id="artifact_1">foo</boltArtifact> After',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:135:    ])('should correctly parse chunks and strip out bolt artifacts (%#)', (input, expected) => {
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:143:        'Before <boltArtifact title="Some title" id="artifact_1"><boltAction type="shell">npm install</boltAction></boltArtifact> After',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:150:        'Before <boltArtifact title="Some title" id="artifact_1"><boltAction type="shell">npm install</boltAction><boltAction type="file" filePath="index.js">some content</boltAction></boltArtifact> After',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:156:    ])('should correctly parse chunks and strip out bolt artifacts (%#)', (input, expected) => {
+/home/z/my-project/app/lib/hooks/useIndexedDB.ts:16:        const request = indexedDB.open('boltDB', 1);
+/home/z/my-project/app/lib/hooks/useFeatures.ts:4:const VIEWED_FEATURES_KEY = 'bolt_viewed_features';
+/home/z/my-project/app/lib/hooks/useGit.ts:68:        'User-Agent': 'bolt.diy',
+/home/z/my-project/app/lib/hooks/useGitHubConnection.ts:79:          'User-Agent': 'Bolt.diy',
+/home/z/my-project/app/lib/hooks/useGitHubConnection.ts:122:          'User-Agent': 'Bolt.diy',
+/home/z/my-project/app/lib/hooks/useGitHubConnection.ts:227:          'User-Agent': 'Bolt.diy',
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:108:      a.download = 'bolt-settings.json';
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:203:        a.download = `bolt-settings-${categoryIds.join('-')}.json`;
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:329:      a.download = 'bolt-chats.json';
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:440:        a.download = 'bolt-selected-chats.json';
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:939:      a.download = 'bolt-api-keys-template.json';
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:1014:      a.download = 'bolt-api-keys.json';
+/home/z/my-project/app/lib/hooks/useConnectionStatus.ts:4:const ACKNOWLEDGED_CONNECTION_ISSUE_KEY = 'bolt_acknowledged_connection_issue';
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:3:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (0) > onActionClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:15:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (0) > onActionOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:27:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (0) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:37:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (0) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:47:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onActionClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:59:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onActionClose 2`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:73:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onActionOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:85:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onActionOpen 2`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:98:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:108:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:118:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (0) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:128:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (0) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:138:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (1) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:148:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (1) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:158:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (2) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:168:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (2) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:178:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (3) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:188:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (3) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:198:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (4) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:208:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (4) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:218:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (5) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:228:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (5) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:238:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (6) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:248:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (6) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/services/importExportService.ts:72:          bolt_user_profile: this._safeGetItem('bolt_user_profile'),
+/home/z/my-project/app/lib/services/importExportService.ts:73:          bolt_settings: this._safeGetItem('bolt_settings'),
+/home/z/my-project/app/lib/services/importExportService.ts:74:          bolt_profile: this._safeGetItem('bolt_profile'),
+/home/z/my-project/app/lib/services/importExportService.ts:97:          viewed_features: this._safeGetItem('bolt_viewed_features'),
+/home/z/my-project/app/lib/services/importExportService.ts:98:          developer_mode: this._safeGetItem('bolt_developer_mode'),
+/home/z/my-project/app/lib/services/importExportService.ts:120:          bolt_tab_configuration: this._safeGetItem('bolt_tab_configuration'),
+/home/z/my-project/app/lib/services/importExportService.ts:141:          acknowledged_debug_issues: this._safeGetItem('bolt_acknowledged_debug_issues'),
+/home/z/my-project/app/lib/services/importExportService.ts:142:          acknowledged_connection_issue: this._safeGetItem('bolt_acknowledged_connection_issue'),
+/home/z/my-project/app/lib/services/importExportService.ts:146:          bolt_read_logs: this._safeGetItem('bolt_read_logs'),
+/home/z/my-project/app/lib/services/importExportService.ts:155:          last_acknowledged_update: this._safeGetItem('bolt_last_acknowledged_version'),
+/home/z/my-project/app/lib/services/importExportService.ts:349:    localStorage.removeItem('bolt_chat_history');
+/home/z/my-project/app/lib/services/importExportService.ts:422:      if (data.ui.bolt_tab_configuration) {
+/home/z/my-project/app/lib/services/importExportService.ts:424:          this._safeSetItem('bolt_tab_configuration', data.ui.bolt_tab_configuration);
+/home/z/my-project/app/lib/services/importExportService.ts:478:        'bolt_acknowledged_debug_issues',
+/home/z/my-project/app/lib/services/importExportService.ts:479:        'bolt_acknowledged_connection_issue',
+/home/z/my-project/app/lib/services/importExportService.ts:481:        'bolt_read_logs',
+/home/z/my-project/app/lib/services/importExportService.ts:519:          this._safeSetItem('bolt_last_acknowledged_version', data.updates.last_acknowledged_update);
+/home/z/my-project/app/lib/services/githubApiService.ts:55:        'User-Agent': 'Bolt.diy',
+/home/z/my-project/app/lib/services/githubApiService.ts:141:        'User-Agent': 'Bolt.diy',
+/home/z/my-project/app/lib/services/githubApiService.ts:169:        'User-Agent': 'Bolt.diy',
+/home/z/my-project/app/lib/services/githubApiService.ts:197:        'User-Agent': 'Bolt.diy',
+/home/z/my-project/app/lib/services/gitlabApiService.ts:299:        description: `Project created from Bolt.diy`,
+/home/z/my-project/app/lib/services/gitlabApiService.ts:446:        commit_message: 'Initial commit from Bolt.diy',
+/home/z/my-project/app/lib/services/gitlabApiService.ts:479:      commit_message: 'Update from Bolt.diy',
+/home/z/my-project/app/lib/services/gitlabApiService.ts:496:          commit_message: 'Update from Bolt.diy',
+/home/z/my-project/app/lib/services/localModelHealthMonitor.ts:317:            'CORS_ERROR: LM Studio server is blocking cross-origin requests. Try enabling CORS in LM Studio settings or use Bolt desktop app.',
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:54:    return input.includes('<boltArtifact') || input.includes('</boltArtifact>');
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:207:    return `<boltArtifact id="${artifactId}" title="${title}" type="bundled">
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:208:<boltAction type="file" filePath="${filePath}">
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:210:</boltAction>
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:211:</boltArtifact>`;
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:217:    return `<boltArtifact id="${artifactId}" title="Shell Command" type="shell">
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:218:<boltAction type="shell">
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:220:</boltAction>
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:221:</boltArtifact>`;
+/home/z/my-project/app/lib/api/updates.ts:59:      'https://raw.githubusercontent.com/stackblitz-labs/bolt.diy/main/package.json',
+/home/z/my-project/app/styles/index.scss:15:  background-color: var(--bolt-elements-bg-depth-1);
+/home/z/my-project/app/styles/index.scss:64:    background-color: color-mix(in srgb, var(--bolt-elements-textPrimary), transparent 70%);
+/home/z/my-project/app/styles/index.scss:69:    background-color: color-mix(in srgb, var(--bolt-elements-textPrimary), transparent 50%);
+/home/z/my-project/app/styles/index.scss:73:  scrollbar-color: color-mix(in srgb, var(--bolt-elements-textPrimary), transparent 50%) transparent;
+/home/z/my-project/app/lib/runtime/message-parser.ts:1:import type { ActionType, BoltAction, BoltActionData, FileAction, ShellAction, SupabaseAction } from '~/types/actions';
+/home/z/my-project/app/lib/runtime/message-parser.ts:2:import type { BoltArtifactData } from '~/types/artifact';
+/home/z/my-project/app/lib/runtime/message-parser.ts:6:const ARTIFACT_TAG_OPEN = '<boltArtifact';
+/home/z/my-project/app/lib/runtime/message-parser.ts:7:const ARTIFACT_TAG_CLOSE = '</boltArtifact>';
+/home/z/my-project/app/lib/runtime/message-parser.ts:8:const ARTIFACT_ACTION_TAG_OPEN = '<boltAction';
+/home/z/my-project/app/lib/runtime/message-parser.ts:9:const ARTIFACT_ACTION_TAG_CLOSE = '</boltAction>';
+/home/z/my-project/app/lib/runtime/message-parser.ts:10:const BOLT_QUICK_ACTIONS_OPEN = '<bolt-quick-actions>';
+/home/z/my-project/app/lib/runtime/message-parser.ts:11:const BOLT_QUICK_ACTIONS_CLOSE = '</bolt-quick-actions>';
+/home/z/my-project/app/lib/runtime/message-parser.ts:15:export interface ArtifactCallbackData extends BoltArtifactData {
+/home/z/my-project/app/lib/runtime/message-parser.ts:24:  action: BoltAction;
+/home/z/my-project/app/lib/runtime/message-parser.ts:55:  currentArtifact?: BoltArtifactData;
+/home/z/my-project/app/lib/runtime/message-parser.ts:56:  currentAction: BoltActionData;
+/home/z/my-project/app/lib/runtime/message-parser.ts:103:      if (input.startsWith(BOLT_QUICK_ACTIONS_OPEN, i)) {
+/home/z/my-project/app/lib/runtime/message-parser.ts:104:        const actionsBlockEnd = input.indexOf(BOLT_QUICK_ACTIONS_CLOSE, i);
+/home/z/my-project/app/lib/runtime/message-parser.ts:107:          const actionsBlockContent = input.slice(i + BOLT_QUICK_ACTIONS_OPEN.length, actionsBlockEnd);
+/home/z/my-project/app/lib/runtime/message-parser.ts:109:          // Find all <bolt-quick-action ...>label</bolt-quick-action> inside
+/home/z/my-project/app/lib/runtime/message-parser.ts:110:          const quickActionRegex = /<bolt-quick-action([^>]*)>([\s\S]*?)<\/bolt-quick-action>/g;
+/home/z/my-project/app/lib/runtime/message-parser.ts:129:          i = actionsBlockEnd + BOLT_QUICK_ACTIONS_CLOSE.length;
+/home/z/my-project/app/lib/runtime/message-parser.ts:174:              action: currentAction as BoltAction,
+/home/z/my-project/app/lib/runtime/message-parser.ts:220:                action: state.currentAction as BoltAction,
+/home/z/my-project/app/lib/runtime/message-parser.ts:283:              } satisfies BoltArtifactData;
+/home/z/my-project/app/lib/runtime/message-parser.ts:391:    'class="__boltArtifact__"',
+/home/z/my-project/app/lib/runtime/message-parser.ts:406:    'class="__boltQuickAction__"',
+/home/z/my-project/app/lib/runtime/message-parser.ts:407:    'data-bolt-quick-action="true"',
+/home/z/my-project/app/lib/runtime/message-parser.ts:415:  return `<div class=\"__boltQuickAction__\" data-bolt-quick-action=\"true\">${buttons.join('')}</div>`;
+/home/z/my-project/app/styles/variables.scss:4:  --bolt-elements-borderColor: theme('colors.alpha.gray.10');
+/home/z/my-project/app/styles/variables.scss:5:  --bolt-elements-borderColorActive: theme('colors.accent.600');
+/home/z/my-project/app/styles/variables.scss:7:  --bolt-elements-bg-depth-1: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:8:  --bolt-elements-bg-depth-2: theme('colors.gray.50');
+/home/z/my-project/app/styles/variables.scss:9:  --bolt-elements-bg-depth-3: theme('colors.gray.200');
+/home/z/my-project/app/styles/variables.scss:10:  --bolt-elements-bg-depth-4: theme('colors.alpha.gray.5');
+/home/z/my-project/app/styles/variables.scss:12:  --bolt-elements-textPrimary: theme('colors.gray.950');
+/home/z/my-project/app/styles/variables.scss:13:  --bolt-elements-textSecondary: theme('colors.gray.600');
+/home/z/my-project/app/styles/variables.scss:14:  --bolt-elements-textTertiary: theme('colors.gray.500');
+/home/z/my-project/app/styles/variables.scss:16:  --bolt-elements-code-background: theme('colors.gray.100');
+/home/z/my-project/app/styles/variables.scss:17:  --bolt-elements-code-text: theme('colors.gray.950');
+/home/z/my-project/app/styles/variables.scss:19:  --bolt-elements-button-primary-background: theme('colors.alpha.accent.10');
+/home/z/my-project/app/styles/variables.scss:20:  --bolt-elements-button-primary-backgroundHover: theme('colors.alpha.accent.20');
+/home/z/my-project/app/styles/variables.scss:21:  --bolt-elements-button-primary-text: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:23:  --bolt-elements-button-secondary-background: theme('colors.alpha.gray.5');
+/home/z/my-project/app/styles/variables.scss:24:  --bolt-elements-button-secondary-backgroundHover: theme('colors.alpha.gray.10');
+/home/z/my-project/app/styles/variables.scss:25:  --bolt-elements-button-secondary-text: theme('colors.gray.950');
+/home/z/my-project/app/styles/variables.scss:27:  --bolt-elements-button-danger-background: theme('colors.alpha.red.10');
+/home/z/my-project/app/styles/variables.scss:28:  --bolt-elements-button-danger-backgroundHover: theme('colors.alpha.red.20');
+/home/z/my-project/app/styles/variables.scss:29:  --bolt-elements-button-danger-text: theme('colors.red.500');
+/home/z/my-project/app/styles/variables.scss:31:  --bolt-elements-item-contentDefault: theme('colors.alpha.gray.50');
+/home/z/my-project/app/styles/variables.scss:32:  --bolt-elements-item-contentActive: theme('colors.gray.950');
+/home/z/my-project/app/styles/variables.scss:33:  --bolt-elements-item-contentAccent: theme('colors.accent.700');
+/home/z/my-project/app/styles/variables.scss:34:  --bolt-elements-item-contentDanger: theme('colors.red.500');
+/home/z/my-project/app/styles/variables.scss:35:  --bolt-elements-item-backgroundDefault: rgba(0, 0, 0, 0);
+/home/z/my-project/app/styles/variables.scss:36:  --bolt-elements-item-backgroundActive: theme('colors.alpha.gray.5');
+/home/z/my-project/app/styles/variables.scss:37:  --bolt-elements-item-backgroundAccent: theme('colors.alpha.accent.10');
+/home/z/my-project/app/styles/variables.scss:38:  --bolt-elements-item-backgroundDanger: theme('colors.alpha.red.10');
+/home/z/my-project/app/styles/variables.scss:40:  --bolt-elements-loader-background: theme('colors.alpha.gray.10');
+/home/z/my-project/app/styles/variables.scss:41:  --bolt-elements-loader-progress: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:43:  --bolt-elements-artifacts-background: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:44:  --bolt-elements-artifacts-backgroundHover: theme('colors.alpha.gray.2');
+/home/z/my-project/app/styles/variables.scss:45:  --bolt-elements-artifacts-borderColor: var(--bolt-elements-borderColor);
+/home/z/my-project/app/styles/variables.scss:46:  --bolt-elements-artifacts-inlineCode-background: theme('colors.gray.100');
+/home/z/my-project/app/styles/variables.scss:47:  --bolt-elements-artifacts-inlineCode-text: var(--bolt-elements-textPrimary);
+/home/z/my-project/app/styles/variables.scss:49:  --bolt-elements-actions-background: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:50:  --bolt-elements-actions-code-background: theme('colors.gray.800');
+/home/z/my-project/app/styles/variables.scss:52:  --bolt-elements-messages-background: theme('colors.gray.100');
+/home/z/my-project/app/styles/variables.scss:53:  --bolt-elements-messages-linkColor: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:54:  --bolt-elements-messages-code-background: theme('colors.gray.800');
+/home/z/my-project/app/styles/variables.scss:55:  --bolt-elements-messages-inlineCode-background: theme('colors.gray.200');
+/home/z/my-project/app/styles/variables.scss:56:  --bolt-elements-messages-inlineCode-text: theme('colors.gray.800');
+/home/z/my-project/app/styles/variables.scss:58:  --bolt-elements-icon-success: theme('colors.green.500');
+/home/z/my-project/app/styles/variables.scss:59:  --bolt-elements-icon-error: theme('colors.red.500');
+/home/z/my-project/app/styles/variables.scss:60:  --bolt-elements-icon-primary: theme('colors.gray.950');
+/home/z/my-project/app/styles/variables.scss:61:  --bolt-elements-icon-secondary: theme('colors.gray.600');
+/home/z/my-project/app/styles/variables.scss:62:  --bolt-elements-icon-tertiary: theme('colors.gray.500');
+/home/z/my-project/app/styles/variables.scss:64:  --bolt-elements-dividerColor: theme('colors.gray.100');
+/home/z/my-project/app/styles/variables.scss:66:  --bolt-elements-prompt-background: theme('colors.alpha.white.80');
+/home/z/my-project/app/styles/variables.scss:68:  --bolt-elements-sidebar-dropdownShadow: theme('colors.alpha.gray.10');
+/home/z/my-project/app/styles/variables.scss:69:  --bolt-elements-sidebar-buttonBackgroundDefault: theme('colors.alpha.accent.10');
+/home/z/my-project/app/styles/variables.scss:70:  --bolt-elements-sidebar-buttonBackgroundHover: theme('colors.alpha.accent.20');
+/home/z/my-project/app/styles/variables.scss:71:  --bolt-elements-sidebar-buttonText: theme('colors.accent.700');
+/home/z/my-project/app/styles/variables.scss:73:  --bolt-elements-preview-addressBar-background: theme('colors.gray.100');
+/home/z/my-project/app/styles/variables.scss:74:  --bolt-elements-preview-addressBar-backgroundHover: theme('colors.alpha.gray.5');
+/home/z/my-project/app/styles/variables.scss:75:  --bolt-elements-preview-addressBar-backgroundActive: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:76:  --bolt-elements-preview-addressBar-text: var(--bolt-elements-textSecondary);
+/home/z/my-project/app/styles/variables.scss:77:  --bolt-elements-preview-addressBar-textActive: var(--bolt-elements-textPrimary);
+/home/z/my-project/app/styles/variables.scss:79:  --bolt-elements-terminals-background: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:80:  --bolt-elements-terminals-buttonBackground: var(--bolt-elements-bg-depth-4);
+/home/z/my-project/app/styles/variables.scss:82:  --bolt-elements-cta-background: theme('colors.gray.100');
+/home/z/my-project/app/styles/variables.scss:83:  --bolt-elements-cta-text: theme('colors.gray.950');
+/home/z/my-project/app/styles/variables.scss:86:  --bolt-terminal-background: var(--bolt-elements-terminals-background);
+/home/z/my-project/app/styles/variables.scss:87:  --bolt-terminal-foreground: #333333;
+/home/z/my-project/app/styles/variables.scss:88:  --bolt-terminal-selection-background: #00000040;
+/home/z/my-project/app/styles/variables.scss:89:  --bolt-terminal-black: #000000;
+/home/z/my-project/app/styles/variables.scss:90:  --bolt-terminal-red: #cd3131;
+/home/z/my-project/app/styles/variables.scss:91:  --bolt-terminal-green: #00bc00;
+/home/z/my-project/app/styles/variables.scss:92:  --bolt-terminal-yellow: #949800;
+/home/z/my-project/app/styles/variables.scss:93:  --bolt-terminal-blue: #0451a5;
+/home/z/my-project/app/styles/variables.scss:94:  --bolt-terminal-magenta: #bc05bc;
+/home/z/my-project/app/styles/variables.scss:95:  --bolt-terminal-cyan: #0598bc;
+/home/z/my-project/app/styles/variables.scss:96:  --bolt-terminal-white: #555555;
+/home/z/my-project/app/styles/variables.scss:97:  --bolt-terminal-brightBlack: #686868;
+/home/z/my-project/app/styles/variables.scss:98:  --bolt-terminal-brightRed: #cd3131;
+/home/z/my-project/app/styles/variables.scss:99:  --bolt-terminal-brightGreen: #00bc00;
+/home/z/my-project/app/styles/variables.scss:100:  --bolt-terminal-brightYellow: #949800;
+/home/z/my-project/app/styles/variables.scss:101:  --bolt-terminal-brightBlue: #0451a5;
+/home/z/my-project/app/styles/variables.scss:102:  --bolt-terminal-brightMagenta: #bc05bc;
+/home/z/my-project/app/styles/variables.scss:103:  --bolt-terminal-brightCyan: #0598bc;
+/home/z/my-project/app/styles/variables.scss:104:  --bolt-terminal-brightWhite: #a5a5a5;
+/home/z/my-project/app/styles/variables.scss:112:  --bolt-elements-borderColor: theme('colors.alpha.white.10');
+/home/z/my-project/app/styles/variables.scss:113:  --bolt-elements-borderColorActive: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:115:  --bolt-elements-bg-depth-1: theme('colors.gray.950');
+/home/z/my-project/app/styles/variables.scss:116:  --bolt-elements-bg-depth-2: theme('colors.gray.900');
+/home/z/my-project/app/styles/variables.scss:117:  --bolt-elements-bg-depth-3: theme('colors.gray.800');
+/home/z/my-project/app/styles/variables.scss:118:  --bolt-elements-bg-depth-4: theme('colors.alpha.white.5');
+/home/z/my-project/app/styles/variables.scss:120:  --bolt-elements-textPrimary: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:121:  --bolt-elements-textSecondary: theme('colors.gray.400');
+/home/z/my-project/app/styles/variables.scss:122:  --bolt-elements-textTertiary: theme('colors.gray.500');
+/home/z/my-project/app/styles/variables.scss:124:  --bolt-elements-code-background: theme('colors.gray.800');
+/home/z/my-project/app/styles/variables.scss:125:  --bolt-elements-code-text: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:127:  --bolt-elements-button-primary-background: theme('colors.alpha.accent.10');
+/home/z/my-project/app/styles/variables.scss:128:  --bolt-elements-button-primary-backgroundHover: theme('colors.alpha.accent.20');
+/home/z/my-project/app/styles/variables.scss:129:  --bolt-elements-button-primary-text: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:131:  --bolt-elements-button-secondary-background: theme('colors.alpha.white.5');
+/home/z/my-project/app/styles/variables.scss:132:  --bolt-elements-button-secondary-backgroundHover: theme('colors.alpha.white.10');
+/home/z/my-project/app/styles/variables.scss:133:  --bolt-elements-button-secondary-text: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:135:  --bolt-elements-button-danger-background: theme('colors.alpha.red.10');
+/home/z/my-project/app/styles/variables.scss:136:  --bolt-elements-button-danger-backgroundHover: theme('colors.alpha.red.20');
+/home/z/my-project/app/styles/variables.scss:137:  --bolt-elements-button-danger-text: theme('colors.red.500');
+/home/z/my-project/app/styles/variables.scss:139:  --bolt-elements-item-contentDefault: theme('colors.alpha.white.50');
+/home/z/my-project/app/styles/variables.scss:140:  --bolt-elements-item-contentActive: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:141:  --bolt-elements-item-contentAccent: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:142:  --bolt-elements-item-contentDanger: theme('colors.red.500');
+/home/z/my-project/app/styles/variables.scss:143:  --bolt-elements-item-backgroundDefault: rgba(255, 255, 255, 0);
+/home/z/my-project/app/styles/variables.scss:144:  --bolt-elements-item-backgroundActive: theme('colors.alpha.white.10');
+/home/z/my-project/app/styles/variables.scss:145:  --bolt-elements-item-backgroundAccent: theme('colors.alpha.accent.10');
+/home/z/my-project/app/styles/variables.scss:146:  --bolt-elements-item-backgroundDanger: theme('colors.alpha.red.10');
+/home/z/my-project/app/styles/variables.scss:148:  --bolt-elements-loader-background: theme('colors.alpha.gray.10');
+/home/z/my-project/app/styles/variables.scss:149:  --bolt-elements-loader-progress: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:151:  --bolt-elements-artifacts-background: theme('colors.gray.900');
+/home/z/my-project/app/styles/variables.scss:152:  --bolt-elements-artifacts-backgroundHover: theme('colors.alpha.white.5');
+/home/z/my-project/app/styles/variables.scss:153:  --bolt-elements-artifacts-borderColor: var(--bolt-elements-borderColor);
+/home/z/my-project/app/styles/variables.scss:154:  --bolt-elements-artifacts-inlineCode-background: theme('colors.gray.800');
+/home/z/my-project/app/styles/variables.scss:155:  --bolt-elements-artifacts-inlineCode-text: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:157:  --bolt-elements-actions-background: theme('colors.gray.900');
+/home/z/my-project/app/styles/variables.scss:158:  --bolt-elements-actions-code-background: theme('colors.gray.800');
+/home/z/my-project/app/styles/variables.scss:160:  --bolt-elements-messages-background: theme('colors.gray.800');
+/home/z/my-project/app/styles/variables.scss:161:  --bolt-elements-messages-linkColor: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:162:  --bolt-elements-messages-code-background: theme('colors.gray.900');
+/home/z/my-project/app/styles/variables.scss:163:  --bolt-elements-messages-inlineCode-background: theme('colors.gray.700');
+/home/z/my-project/app/styles/variables.scss:164:  --bolt-elements-messages-inlineCode-text: var(--bolt-elements-textPrimary);
+/home/z/my-project/app/styles/variables.scss:166:  --bolt-elements-icon-success: theme('colors.green.400');
+/home/z/my-project/app/styles/variables.scss:167:  --bolt-elements-icon-error: theme('colors.red.400');
+/home/z/my-project/app/styles/variables.scss:168:  --bolt-elements-icon-primary: theme('colors.gray.950');
+/home/z/my-project/app/styles/variables.scss:169:  --bolt-elements-icon-secondary: theme('colors.gray.600');
+/home/z/my-project/app/styles/variables.scss:170:  --bolt-elements-icon-tertiary: theme('colors.gray.500');
+/home/z/my-project/app/styles/variables.scss:172:  --bolt-elements-dividerColor: theme('colors.gray.100');
+/home/z/my-project/app/styles/variables.scss:174:  --bolt-elements-prompt-background: theme('colors.alpha.gray.80');
+/home/z/my-project/app/styles/variables.scss:176:  --bolt-elements-sidebar-dropdownShadow: theme('colors.alpha.gray.30');
+/home/z/my-project/app/styles/variables.scss:177:  --bolt-elements-sidebar-buttonBackgroundDefault: theme('colors.alpha.accent.10');
+/home/z/my-project/app/styles/variables.scss:178:  --bolt-elements-sidebar-buttonBackgroundHover: theme('colors.alpha.accent.20');
+/home/z/my-project/app/styles/variables.scss:179:  --bolt-elements-sidebar-buttonText: theme('colors.accent.500');
+/home/z/my-project/app/styles/variables.scss:181:  --bolt-elements-preview-addressBar-background: var(--bolt-elements-bg-depth-1);
+/home/z/my-project/app/styles/variables.scss:182:  --bolt-elements-preview-addressBar-backgroundHover: theme('colors.alpha.white.5');
+/home/z/my-project/app/styles/variables.scss:183:  --bolt-elements-preview-addressBar-backgroundActive: var(--bolt-elements-bg-depth-1);
+/home/z/my-project/app/styles/variables.scss:184:  --bolt-elements-preview-addressBar-text: var(--bolt-elements-textSecondary);
+/home/z/my-project/app/styles/variables.scss:185:  --bolt-elements-preview-addressBar-textActive: var(--bolt-elements-textPrimary);
+/home/z/my-project/app/styles/variables.scss:187:  --bolt-elements-terminals-background: var(--bolt-elements-bg-depth-1);
+/home/z/my-project/app/styles/variables.scss:188:  --bolt-elements-terminals-buttonBackground: var(--bolt-elements-bg-depth-3);
+/home/z/my-project/app/styles/variables.scss:190:  --bolt-elements-cta-background: theme('colors.alpha.white.10');
+/home/z/my-project/app/styles/variables.scss:191:  --bolt-elements-cta-text: theme('colors.white');
+/home/z/my-project/app/styles/variables.scss:194:  --bolt-terminal-background: var(--bolt-elements-terminals-background);
+/home/z/my-project/app/styles/variables.scss:195:  --bolt-terminal-foreground: #eff0eb;
+/home/z/my-project/app/styles/variables.scss:196:  --bolt-terminal-selection-background: #97979b33;
+/home/z/my-project/app/styles/variables.scss:197:  --bolt-terminal-black: #000000;
+/home/z/my-project/app/styles/variables.scss:198:  --bolt-terminal-red: #ff5c57;
+/home/z/my-project/app/styles/variables.scss:199:  --bolt-terminal-green: #5af78e;
+/home/z/my-project/app/styles/variables.scss:200:  --bolt-terminal-yellow: #f3f99d;
+/home/z/my-project/app/styles/variables.scss:201:  --bolt-terminal-blue: #57c7ff;
+/home/z/my-project/app/styles/variables.scss:202:  --bolt-terminal-magenta: #ff6ac1;
+/home/z/my-project/app/styles/variables.scss:203:  --bolt-terminal-cyan: #9aedfe;
+/home/z/my-project/app/styles/variables.scss:204:  --bolt-terminal-white: #f1f1f0;
+/home/z/my-project/app/styles/variables.scss:205:  --bolt-terminal-brightBlack: #686868;
+/home/z/my-project/app/styles/variables.scss:206:  --bolt-terminal-brightRed: #ff5c57;
+/home/z/my-project/app/styles/variables.scss:207:  --bolt-terminal-brightGreen: #5af78e;
+/home/z/my-project/app/styles/variables.scss:208:  --bolt-terminal-brightYellow: #f3f99d;
+/home/z/my-project/app/styles/variables.scss:209:  --bolt-terminal-brightBlue: #57c7ff;
+/home/z/my-project/app/styles/variables.scss:210:  --bolt-terminal-brightMagenta: #ff6ac1;
+/home/z/my-project/app/styles/variables.scss:211:  --bolt-terminal-brightCyan: #9aedfe;
+/home/z/my-project/app/styles/variables.scss:212:  --bolt-terminal-brightWhite: #f1f1f0;
+/home/z/my-project/app/styles/variables.scss:231:  --toastify-color-progress-success: var(--bolt-elements-icon-success);
+/home/z/my-project/app/styles/variables.scss:232:  --toastify-color-progress-error: var(--bolt-elements-icon-error);
+/home/z/my-project/app/styles/variables.scss:235:  --bolt-elements-terminal-backgroundColor: var(--bolt-terminal-background);
+/home/z/my-project/app/styles/variables.scss:236:  --bolt-elements-terminal-textColor: var(--bolt-terminal-foreground);
+/home/z/my-project/app/styles/variables.scss:237:  --bolt-elements-terminal-cursorColor: var(--bolt-terminal-foreground);
+/home/z/my-project/app/styles/variables.scss:238:  --bolt-elements-terminal-selection-backgroundColor: var(--bolt-terminal-selection-background);
+/home/z/my-project/app/styles/variables.scss:239:  --bolt-elements-terminal-color-black: var(--bolt-terminal-black);
+/home/z/my-project/app/styles/variables.scss:240:  --bolt-elements-terminal-color-red: var(--bolt-terminal-red);
+/home/z/my-project/app/styles/variables.scss:241:  --bolt-elements-terminal-color-green: var(--bolt-terminal-green);
+/home/z/my-project/app/styles/variables.scss:242:  --bolt-elements-terminal-color-yellow: var(--bolt-terminal-yellow);
+/home/z/my-project/app/styles/variables.scss:243:  --bolt-elements-terminal-color-blue: var(--bolt-terminal-blue);
+/home/z/my-project/app/styles/variables.scss:244:  --bolt-elements-terminal-color-magenta: var(--bolt-terminal-magenta);
+/home/z/my-project/app/styles/variables.scss:245:  --bolt-elements-terminal-color-cyan: var(--bolt-terminal-cyan);
+/home/z/my-project/app/styles/variables.scss:246:  --bolt-elements-terminal-color-white: var(--bolt-terminal-white);
+/home/z/my-project/app/styles/variables.scss:247:  --bolt-elements-terminal-color-brightBlack: var(--bolt-terminal-brightBlack);
+/home/z/my-project/app/styles/variables.scss:248:  --bolt-elements-terminal-color-brightRed: var(--bolt-terminal-brightRed);
+/home/z/my-project/app/styles/variables.scss:249:  --bolt-elements-terminal-color-brightGreen: var(--bolt-terminal-brightGreen);
+/home/z/my-project/app/styles/variables.scss:250:  --bolt-elements-terminal-color-brightYellow: var(--bolt-terminal-brightYellow);
+/home/z/my-project/app/styles/variables.scss:251:  --bolt-elements-terminal-color-brightBlue: var(--bolt-terminal-brightBlue);
+/home/z/my-project/app/styles/variables.scss:252:  --bolt-elements-terminal-color-brightMagenta: var(--bolt-terminal-brightMagenta);
+/home/z/my-project/app/styles/variables.scss:253:  --bolt-elements-terminal-color-brightCyan: var(--bolt-terminal-brightCyan);
+/home/z/my-project/app/styles/variables.scss:254:  --bolt-elements-terminal-color-brightWhite: var(--bolt-terminal-brightWhite);
+/home/z/my-project/app/styles/components/toast.scss:10:  background-color: var(--bolt-elements-bg-depth-2);
+/home/z/my-project/app/styles/components/toast.scss:11:  color: var(--bolt-elements-textPrimary);
+/home/z/my-project/app/styles/components/toast.scss:12:  border: 1px solid var(--bolt-elements-borderColor);
+/home/z/my-project/app/styles/components/toast.scss:16:  color: var(--bolt-elements-item-contentDefault);
+/home/z/my-project/app/styles/components/toast.scss:21:    color: var(--bolt-elements-item-contentActive);
+/home/z/my-project/app/styles/components/code.scss:2:  background-color: var(--bolt-elements-actions-code-background) !important;
+/home/z/my-project/app/styles/components/code.scss:7:    background-color: var(--bolt-elements-messages-code-background) !important;
+/home/z/my-project/app/styles/components/editor.scss:2:  --cm-backgroundColor: var(--bolt-elements-editor-backgroundColor, var(--bolt-elements-bg-depth-1));
+/home/z/my-project/app/styles/components/editor.scss:3:  --cm-textColor: var(--bolt-elements-editor-textColor, var(--bolt-elements-textPrimary));
+/home/z/my-project/app/styles/components/editor.scss:7:  --cm-gutter-backgroundColor: var(--bolt-elements-editor-gutter-backgroundColor, var(--cm-backgroundColor));
+/home/z/my-project/app/styles/components/editor.scss:8:  --cm-gutter-textColor: var(--bolt-elements-editor-gutter-textColor, var(--bolt-elements-textSecondary));
+/home/z/my-project/app/styles/components/editor.scss:9:  --cm-gutter-activeLineTextColor: var(--bolt-elements-editor-gutter-activeLineTextColor, var(--cm-gutter-textColor));
+/home/z/my-project/app/styles/components/editor.scss:13:  --cm-foldGutter-textColor: var(--bolt-elements-editor-foldGutter-textColor, var(--cm-gutter-textColor));
+/home/z/my-project/app/styles/components/editor.scss:14:  --cm-foldGutter-textColorHover: var(--bolt-elements-editor-foldGutter-textColorHover, var(--cm-gutter-textColor));
+/home/z/my-project/app/styles/components/editor.scss:18:  --cm-activeLineBackgroundColor: var(--bolt-elements-editor-activeLineBackgroundColor, rgb(224 231 235 / 30%));
+/home/z/my-project/app/styles/components/editor.scss:23:  --cm-cursor-backgroundColor: var(--bolt-elements-editor-cursorColor, var(--bolt-elements-textSecondary));
+/home/z/my-project/app/styles/components/editor.scss:27:  --cm-matching-bracket: var(--bolt-elements-editor-matchingBracketBackgroundColor, rgb(50 140 130 / 0.3));
+/home/z/my-project/app/styles/components/editor.scss:31:  --cm-selection-backgroundColorFocused: var(--bolt-elements-editor-selection-backgroundColor, #42b4ff);
+/home/z/my-project/app/styles/components/editor.scss:32:  --cm-selection-backgroundOpacityFocused: var(--bolt-elements-editor-selection-backgroundOpacity, 0.3);
+/home/z/my-project/app/styles/components/editor.scss:33:  --cm-selection-backgroundColorBlured: var(--bolt-elements-editor-selection-inactiveBackgroundColor, #c9e9ff);
+/home/z/my-project/app/styles/components/editor.scss:34:  --cm-selection-backgroundOpacityBlured: var(--bolt-elements-editor-selection-inactiveBackgroundOpacity, 0.3);
+/home/z/my-project/app/styles/components/editor.scss:38:  --cm-panels-borderColor: var(--bolt-elements-editor-panels-borderColor, var(--bolt-elements-borderColor));
+/home/z/my-project/app/styles/components/editor.scss:42:  --cm-search-backgroundColor: var(--bolt-elements-editor-search-backgroundColor, var(--cm-backgroundColor));
+/home/z/my-project/app/styles/components/editor.scss:43:  --cm-search-textColor: var(--bolt-elements-editor-search-textColor, var(--bolt-elements-textSecondary));
+/home/z/my-project/app/styles/components/editor.scss:44:  --cm-search-closeButton-backgroundColor: var(--bolt-elements-editor-search-closeButton-backgroundColor, transparent);
+/home/z/my-project/app/styles/components/editor.scss:47:    --bolt-elements-editor-search-closeButton-backgroundColorHover,
+/home/z/my-project/app/styles/components/editor.scss:48:    var(--bolt-elements-item-backgroundActive)
+/home/z/my-project/app/styles/components/editor.scss:52:    --bolt-elements-editor-search-closeButton-textColor,
+/home/z/my-project/app/styles/components/editor.scss:53:    var(--bolt-elements-item-contentDefault)
+/home/z/my-project/app/styles/components/editor.scss:57:    --bolt-elements-editor-search-closeButton-textColorHover,
+/home/z/my-project/app/styles/components/editor.scss:58:    var(--bolt-elements-item-contentActive)
+/home/z/my-project/app/styles/components/editor.scss:62:    --bolt-elements-editor-search-button-backgroundColor,
+/home/z/my-project/app/styles/components/editor.scss:63:    var(--bolt-elements-item-backgroundDefault)
+/home/z/my-project/app/styles/components/editor.scss:67:    --bolt-elements-editor-search-button-backgroundColorHover,
+/home/z/my-project/app/styles/components/editor.scss:68:    var(--bolt-elements-item-backgroundActive)
+/home/z/my-project/app/styles/components/editor.scss:71:  --cm-search-button-textColor: var(--bolt-elements-editor-search-button-textColor, var(--bolt-elements-textSecondary));
+/home/z/my-project/app/styles/components/editor.scss:74:    --bolt-elements-editor-search-button-textColorHover,
+/home/z/my-project/app/styles/components/editor.scss:75:    var(--bolt-elements-textPrimary)
+/home/z/my-project/app/styles/components/editor.scss:78:  --cm-search-button-borderColor: var(--bolt-elements-editor-search-button-borderColor, transparent);
+/home/z/my-project/app/styles/components/editor.scss:79:  --cm-search-button-borderColorHover: var(--bolt-elements-editor-search-button-borderColorHover, transparent);
+/home/z/my-project/app/styles/components/editor.scss:82:    --bolt-elements-editor-search-button-borderColorFocused,
+/home/z/my-project/app/styles/components/editor.scss:83:    var(--bolt-elements-borderColorActive)
+/home/z/my-project/app/styles/components/editor.scss:86:  --cm-search-input-backgroundColor: var(--bolt-elements-editor-search-input-backgroundColor, transparent);
+/home/z/my-project/app/styles/components/editor.scss:87:  --cm-search-input-textColor: var(--bolt-elements-editor-search-input-textColor, var(--bolt-elements-textPrimary));
+/home/z/my-project/app/styles/components/editor.scss:88:  --cm-search-input-borderColor: var(--bolt-elements-editor-search-input-borderColor, var(--bolt-elements-borderColor));
+/home/z/my-project/app/styles/components/editor.scss:91:    --bolt-elements-editor-search-input-borderColorFocused,
+/home/z/my-project/app/styles/components/editor.scss:92:    var(--bolt-elements-borderColorActive)
+/home/z/my-project/app/styles/components/editor.scss:97:  --cm-tooltip-backgroundColor: var(--bolt-elements-editor-tooltip-backgroundColor, var(--cm-backgroundColor));
+/home/z/my-project/app/styles/components/editor.scss:98:  --cm-tooltip-textColor: var(--bolt-elements-editor-tooltip-textColor, var(--bolt-elements-textPrimary));
+/home/z/my-project/app/styles/components/editor.scss:101:    --bolt-elements-editor-tooltip-backgroundColorSelected,
+/home/z/my-project/app/styles/components/editor.scss:106:    --bolt-elements-editor-tooltip-textColorSelected,
+/home/z/my-project/app/styles/components/editor.scss:107:    var(--bolt-elements-textPrimary)
+/home/z/my-project/app/styles/components/editor.scss:110:  --cm-tooltip-borderColor: var(--bolt-elements-editor-tooltip-borderColor, var(--bolt-elements-borderColor));
+/home/z/my-project/app/styles/components/editor.scss:112:  --cm-searchMatch-backgroundColor: var(--bolt-elements-editor-searchMatch-backgroundColor, rgba(234, 92, 0, 0.33));
+/home/z/my-project/app/styles/components/editor.scss:116:  --bolt-elements-editor-gutter-textColor: #237893;
+/home/z/my-project/app/styles/components/editor.scss:117:  --bolt-elements-editor-gutter-activeLineTextColor: var(--bolt-elements-textPrimary);
+/home/z/my-project/app/styles/components/editor.scss:118:  --bolt-elements-editor-foldGutter-textColorHover: var(--bolt-elements-textPrimary);
+/home/z/my-project/app/styles/components/editor.scss:119:  --bolt-elements-editor-activeLineBackgroundColor: rgb(50 53 63 / 5%);
+/home/z/my-project/app/styles/components/editor.scss:120:  --bolt-elements-editor-tooltip-backgroundColorSelected: theme('colors.alpha.accent.20');
+/home/z/my-project/app/styles/components/editor.scss:121:  --bolt-elements-editor-search-button-backgroundColor: theme('colors.gray.100');
+/home/z/my-project/app/styles/components/editor.scss:122:  --bolt-elements-editor-search-button-backgroundColorHover: theme('colors.alpha.gray.10');
+/home/z/my-project/app/styles/components/editor.scss:126:  --cm-backgroundColor: var(--bolt-elements-bg-depth-2);
+/home/z/my-project/app/styles/components/editor.scss:127:  --bolt-elements-editor-gutter-textColor: var(--bolt-elements-textTertiary);
+/home/z/my-project/app/styles/components/editor.scss:128:  --bolt-elements-editor-gutter-activeLineTextColor: var(--bolt-elements-textSecondary);
+/home/z/my-project/app/styles/components/editor.scss:129:  --bolt-elements-editor-selection-inactiveBackgroundOpacity: 0.3;
+/home/z/my-project/app/styles/components/editor.scss:130:  --bolt-elements-editor-activeLineBackgroundColor: rgb(50 53 63 / 50%);
+/home/z/my-project/app/styles/components/editor.scss:131:  --bolt-elements-editor-foldGutter-textColorHover: var(--bolt-elements-textPrimary);
+/home/z/my-project/app/styles/components/editor.scss:132:  --bolt-elements-editor-matchingBracketBackgroundColor: rgba(66, 180, 255, 0.3);
+/home/z/my-project/app/styles/components/editor.scss:133:  --bolt-elements-editor-search-button-backgroundColor: theme('colors.gray.800');
+/home/z/my-project/app/styles/components/editor.scss:134:  --bolt-elements-editor-search-button-backgroundColorHover: theme('colors.alpha.white.10');
+/home/z/my-project/app/styles/diff-view.css:58:  @apply w-12 shrink-0 pl-2 py-0.5 text-left font-mono text-bolt-elements-textTertiary border-r border-bolt-elements-borderColor bg-bolt-elements-background-depth-1;
+/home/z/my-project/app/styles/diff-view.css:62:  @apply px-4 py-0.5 font-mono whitespace-pre flex-1 group-hover:bg-bolt-elements-background-depth-2 text-bolt-elements-textPrimary;
+/home/z/my-project/app/components/ui/CloseButton.tsx:35:        'text-bolt-elements-textTertiary hover:text-bolt-elements-textSecondary dark:text-bolt-elements-textTertiary-dark dark:hover:text-bolt-elements-textSecondary-dark',
+/home/z/my-project/app/components/ui/CloseButton.tsx:36:        'rounded-lg hover:bg-bolt-elements-background-depth-2 dark:hover:bg-bolt-elements-background-depth-3',
+/home/z/my-project/app/components/ui/SettingsButton.tsx:15:      className="text-[#666] hover:text-bolt-elements-textPrimary hover:bg-bolt-elements-item-backgroundActive/10 transition-colors"
+/home/z/my-project/app/components/ui/SettingsButton.tsx:32:      className="text-[#666] hover:text-bolt-elements-textPrimary hover:bg-bolt-elements-item-backgroundActive/10 transition-colors"
+/home/z/my-project/app/components/ui/Badge.tsx:6:  'inline-flex items-center gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-bolt-elements-ring focus:ring-offset-2',
+/home/z/my-project/app/components/ui/Badge.tsx:11:          'border-transparent bg-bolt-elements-background text-bolt-elements-textPrimary hover:bg-bolt-elements-background/80',
+/home/z/my-project/app/components/ui/Badge.tsx:13:          'border-transparent bg-bolt-elements-background text-bolt-elements-textSecondary hover:bg-bolt-elements-background/80',
+/home/z/my-project/app/components/ui/Badge.tsx:15:        outline: 'text-bolt-elements-textPrimary',
+/home/z/my-project/app/components/ui/Badge.tsx:22:          'border border-bolt-elements-borderColor/30 dark:border-bolt-elements-borderColor-dark/30 bg-white/50 dark:bg-bolt-elements-background-depth-4/50 backdrop-blur-sm text-bolt-elements-textSecondary dark:text-bolt-elements-textSecondary-dark',
+/home/z/my-project/app/components/ui/Slider.tsx:25:    <div className="flex items-center flex-wrap shrink-0 gap-1 bg-bolt-elements-background-depth-1 overflow-hidden rounded-full p-1">
+/home/z/my-project/app/components/ui/Slider.tsx:59:          ? 'text-bolt-elements-item-contentAccent'
+/home/z/my-project/app/components/ui/Slider.tsx:60:          : 'text-bolt-elements-item-contentDefault hover:text-bolt-elements-item-contentActive',
+
+[Showing results with pagination = limit: 400]

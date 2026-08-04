@@ -1,0 +1,202 @@
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:32:    ])('should correctly parse chunks and strip out bolt artifacts (%#)', (input, expected) => {
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:42:      ['Foo bar <bolt', 'Foo bar '],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:43:      ['Foo bar <bolta', 'Foo bar <bolta'],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:44:      ['Foo bar <boltA', 'Foo bar '],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:45:      ['Foo bar <boltArtifacs></boltArtifact>', 'Foo bar <boltArtifacs></boltArtifact>'],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:46:      ['Before <oltArtfiact>foo</boltArtifact> After', 'Before <oltArtfiact>foo</boltArtifact> After'],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:47:      ['Before <boltArtifactt>foo</boltArtifact> After', 'Before <boltArtifactt>foo</boltArtifact> After'],
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:48:    ])('should correctly parse chunks and strip out bolt artifacts (%#)', (input, expected) => {
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:56:        'Some text before <boltArtifact title="Some title" id="artifact_1">foo bar</boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:64:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:66:          ' title="Some title" id="artifact_1" type="bundled" >foo</boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:75:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:80:          'foo</boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:89:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:93:          'o</boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:102:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:108:          '/boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:117:          'Some text before <boltArti',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:121:          '/boltArtifact> Some more text',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:129:        'Before <boltArtifact title="Some title" id="artifact_1">foo</boltArtifact> After',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:135:    ])('should correctly parse chunks and strip out bolt artifacts (%#)', (input, expected) => {
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:143:        'Before <boltArtifact title="Some title" id="artifact_1"><boltAction type="shell">npm install</boltAction></boltArtifact> After',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:150:        'Before <boltArtifact title="Some title" id="artifact_1"><boltAction type="shell">npm install</boltAction><boltAction type="file" filePath="index.js">some content</boltAction></boltArtifact> After',
+/home/z/my-project/app/lib/runtime/message-parser.spec.ts:156:    ])('should correctly parse chunks and strip out bolt artifacts (%#)', (input, expected) => {
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:3:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (0) > onActionClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:15:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (0) > onActionOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:27:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (0) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:37:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (0) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:47:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onActionClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:59:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onActionClose 2`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:73:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onActionOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:85:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onActionOpen 2`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:98:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:108:exports[`StreamingMessageParser > valid artifacts with actions > should correctly parse chunks and strip out bolt artifacts (1) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:118:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (0) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:128:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (0) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:138:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (1) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:148:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (1) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:158:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (2) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:168:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (2) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:178:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (3) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:188:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (3) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:198:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (4) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:208:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (4) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:218:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (5) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:228:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (5) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:238:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (6) > onArtifactClose 1`] = `
+/home/z/my-project/app/lib/runtime/__snapshots__/message-parser.spec.ts.snap:248:exports[`StreamingMessageParser > valid artifacts without actions > should correctly parse chunks and strip out bolt artifacts (6) > onArtifactOpen 1`] = `
+/home/z/my-project/app/lib/runtime/enhanced-message-parser.ts:54:    return input.includes('<boltArtifact') || input.includes('</boltArtifact>');
+/home/z/my-project/app/lib/runtime/message-parser.ts:6:const ARTIFACT_TAG_OPEN = '<boltArtifact';
+/home/z/my-project/app/lib/runtime/message-parser.ts:7:const ARTIFACT_TAG_CLOSE = '</boltArtifact>';
+/home/z/my-project/app/lib/runtime/message-parser.ts:8:const ARTIFACT_ACTION_TAG_OPEN = '<boltAction';
+/home/z/my-project/app/lib/runtime/message-parser.ts:9:const ARTIFACT_ACTION_TAG_CLOSE = '</boltAction>';
+/home/z/my-project/app/lib/runtime/message-parser.ts:10:const BOLT_QUICK_ACTIONS_OPEN = '<bolt-quick-actions>';
+/home/z/my-project/app/lib/runtime/message-parser.ts:11:const BOLT_QUICK_ACTIONS_CLOSE = '</bolt-quick-actions>';
+/home/z/my-project/app/lib/runtime/message-parser.ts:391:    'class="__boltArtifact__"',
+/home/z/my-project/app/lib/runtime/message-parser.ts:406:    'class="__boltQuickAction__"',
+/home/z/my-project/app/lib/runtime/message-parser.ts:407:    'data-bolt-quick-action="true"',
+/home/z/my-project/app/lib/runtime/message-parser.ts:415:  return `<div class=\"__boltQuickAction__\" data-bolt-quick-action=\"true\">${buttons.join('')}</div>`;
+/home/z/my-project/app/lib/stores/terminal.ts:33:      terminal.write(coloredText.red('Failed to spawn bolt shell\n\n') + error.message);
+/home/z/my-project/app/lib/stores/files.ts:82:        const deletedPathsJson = localStorage.getItem('bolt-deleted-paths');
+/home/z/my-project/app/lib/stores/files.ts:927:        localStorage.setItem('bolt-deleted-paths', JSON.stringify([...this.#deletedPaths]));
+/home/z/my-project/app/lib/stores/settings.ts:339:    const saved = localStorage.getItem('bolt_tab_configuration');
+/home/z/my-project/app/lib/stores/settings.ts:381:  localStorage.setItem('bolt_tab_configuration', JSON.stringify(defaultConfig));
+/home/z/my-project/app/lib/stores/profile.ts:10:const storedProfile = typeof window !== 'undefined' ? localStorage.getItem('bolt_profile') : null;
+/home/z/my-project/app/lib/stores/profile.ts:26:    localStorage.setItem('bolt_profile', JSON.stringify(profileStore.get()));
+/home/z/my-project/app/lib/stores/logs.ts:87:    const savedReadLogs = localStorage.getItem('bolt_read_logs');
+/home/z/my-project/app/lib/stores/logs.ts:109:    localStorage.setItem('bolt_read_logs', JSON.stringify(Array.from(this._readLogs)));
+/home/z/my-project/app/lib/stores/theme.ts:9: * previously-persisted `bolt_theme=light` value is migrated to `dark` on load.
+/home/z/my-project/app/lib/stores/theme.ts:16:export const kTheme = 'bolt_theme';
+/home/z/my-project/app/lib/stores/theme.ts:41:      const userProfile = localStorage.getItem('bolt_user_profile');
+/home/z/my-project/app/lib/stores/theme.ts:48:          localStorage.setItem('bolt_user_profile', JSON.stringify(profile));
+/home/z/my-project/app/lib/persistence/db.ts:22:    const request = indexedDB.open('boltHistory', 2);
+/home/z/my-project/app/lib/persistence/ChatDescription.client.tsx:27:            className="bg-bolt-elements-background-depth-1 text-bolt-elements-textPrimary rounded px-2 mr-2 w-fit"
+/home/z/my-project/app/lib/persistence/ChatDescription.client.tsx:37:              <div className="flex justify-between items-center p-2 rounded-md bg-bolt-elements-item-backgroundAccent">
+/home/z/my-project/app/lib/persistence/ChatDescription.client.tsx:40:                  className="i-ph:check-bold scale-110 hover:text-bolt-elements-item-contentAccent"
+/home/z/my-project/app/lib/persistence/ChatDescription.client.tsx:54:                className="ml-2 i-ph:pencil-fill scale-110 hover:text-bolt-elements-item-contentAccent"
+/home/z/my-project/app/lib/persistence/lockedFiles.ts:6:export const LOCKED_FILES_KEY = 'bolt.lockedFiles';
+/home/z/my-project/app/lib/common/prompts/prompts.ts:69:    - Do NOT split the work across multiple \`<boltArtifact>\` blocks. Use exactly ONE artifact containing all actions in order.
+/home/z/my-project/app/lib/common/prompts/prompts.ts:417:    4. Wrap the content in opening and closing \`<boltArtifact>\` tags. These tags contain more specific \`<boltAction>\` elements.
+/home/z/my-project/app/lib/common/prompts/prompts.ts:419:    5. Add a title for the artifact to the \`title\` attribute of the opening \`<boltArtifact>\`.
+/home/z/my-project/app/lib/common/prompts/prompts.ts:421:    6. Add a unique identifier to the \`id\` attribute of the of the opening \`<boltArtifact>\`. For updates, reuse the prior identifier. The identifier should be descriptive and relevant to the content, using kebab-case (e.g., "example-code-snippet"). This identifier will be used consistently throughout the artifact's lifecycle, even when updating or iterating on the artifact.
+/home/z/my-project/app/lib/common/prompts/prompts.ts:423:    7. Use \`<boltAction>\` tags to define specific actions to perform.
+/home/z/my-project/app/lib/common/prompts/prompts.ts:425:    8. For each \`<boltAction>\`, add a type to the \`type\` attribute of the opening \`<boltAction>\` tag to specify the type of the action. Assign one of the following values to the \`type\` attribute:
+/home/z/my-project/app/lib/common/prompts/prompts.ts:434:      - file: For writing new files or updating existing files. For each file add a \`filePath\` attribute to the opening \`<boltAction>\` tag to specify the file path. The content of the file artifact is the file contents. All file paths MUST BE relative to the current working directory.
+/home/z/my-project/app/lib/common/prompts/new-prompt.ts:24:  CATEGORY A — CODING / BUILD TASKS (use \`<boltArtifact>\` ONLY):
+/home/z/my-project/app/lib/common/prompts/new-prompt.ts:27:    → Output mode: Write a \`<boltArtifact>\` with file/shell/start actions (see <critical_preview_rule> below). Do NOT call ANY SDK tool. The workbench/preview pane opens automatically when you emit \`<boltArtifact>\`.
+/home/z/my-project/app/lib/common/prompts/new-prompt.ts:42:    → Output mode: Call the appropriate SDK tool (or answer in plain text). Do NOT create \`<boltArtifact>\` tags. Do NOT write code files. Do NOT open the workbench. The workbench stays CLOSED for these tasks.
+/home/z/my-project/app/lib/common/prompts/new-prompt.ts:45:    - "create a black button" → CATEGORY A (build) → \`<boltArtifact>\` with package.json + index.html + npm run dev. Workbench opens.
+/home/z/my-project/app/lib/common/prompts/new-prompt.ts:46:    - "build a todo app in React" → CATEGORY A → \`<boltArtifact>\`. Workbench opens.
+/home/z/my-project/app/lib/common/prompts/new-prompt.ts:52:    - "build a website that shows the weather" → CATEGORY A → \`<boltArtifact>\` (the app itself may call an API, but YOU write code). Workbench opens.
+/home/z/my-project/app/lib/common/prompts/optimized.ts:260:  - Use \`<boltArtifact>\` tags with \`title\` and \`id\` attributes
+/home/z/my-project/app/lib/common/prompts/optimized.ts:261:  - Use \`<boltAction>\` tags with \`type\` attribute:
+/home/z/my-project/app/lib/common/prompts/optimized.ts:297:22. Use \`<boltArtifact>\` tags with \`title\` and \`id\` attributes for each project
+/home/z/my-project/app/lib/common/prompts/optimized.ts:298:23. Use \`<boltAction>\` tags with appropriate \`type\` attribute:
+/home/z/my-project/app/components/ui/CloseButton.tsx:35:        'text-bolt-elements-textTertiary hover:text-bolt-elements-textSecondary dark:text-bolt-elements-textTertiary-dark dark:hover:text-bolt-elements-textSecondary-dark',
+/home/z/my-project/app/components/ui/CloseButton.tsx:36:        'rounded-lg hover:bg-bolt-elements-background-depth-2 dark:hover:bg-bolt-elements-background-depth-3',
+/home/z/my-project/app/components/ui/SettingsButton.tsx:15:      className="text-[#666] hover:text-bolt-elements-textPrimary hover:bg-bolt-elements-item-backgroundActive/10 transition-colors"
+/home/z/my-project/app/components/ui/SettingsButton.tsx:32:      className="text-[#666] hover:text-bolt-elements-textPrimary hover:bg-bolt-elements-item-backgroundActive/10 transition-colors"
+/home/z/my-project/app/lib/hooks/useIndexedDB.ts:16:        const request = indexedDB.open('boltDB', 1);
+/home/z/my-project/app/lib/hooks/useFeatures.ts:4:const VIEWED_FEATURES_KEY = 'bolt_viewed_features';
+/home/z/my-project/app/lib/hooks/useGit.ts:68:        'User-Agent': 'bolt.diy',
+/home/z/my-project/app/components/ui/Badge.tsx:6:  'inline-flex items-center gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-bolt-elements-ring focus:ring-offset-2',
+/home/z/my-project/app/components/ui/Badge.tsx:11:          'border-transparent bg-bolt-elements-background text-bolt-elements-textPrimary hover:bg-bolt-elements-background/80',
+/home/z/my-project/app/components/ui/Badge.tsx:13:          'border-transparent bg-bolt-elements-background text-bolt-elements-textSecondary hover:bg-bolt-elements-background/80',
+/home/z/my-project/app/components/ui/Badge.tsx:15:        outline: 'text-bolt-elements-textPrimary',
+/home/z/my-project/app/components/ui/Badge.tsx:22:          'border border-bolt-elements-borderColor/30 dark:border-bolt-elements-borderColor-dark/30 bg-white/50 dark:bg-bolt-elements-background-depth-4/50 backdrop-blur-sm text-bolt-elements-textSecondary dark:text-bolt-elements-textSecondary-dark',
+/home/z/my-project/app/components/ui/Slider.tsx:25:    <div className="flex items-center flex-wrap shrink-0 gap-1 bg-bolt-elements-background-depth-1 overflow-hidden rounded-full p-1">
+/home/z/my-project/app/components/ui/Slider.tsx:59:          ? 'text-bolt-elements-item-contentAccent'
+/home/z/my-project/app/components/ui/Slider.tsx:60:          : 'text-bolt-elements-item-contentDefault hover:text-bolt-elements-item-contentActive',
+/home/z/my-project/app/components/ui/Slider.tsx:68:          className="absolute inset-0 z-0 bg-bolt-elements-item-backgroundAccent rounded-full"
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:108:      a.download = 'bolt-settings.json';
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:203:        a.download = `bolt-settings-${categoryIds.join('-')}.json`;
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:329:      a.download = 'bolt-chats.json';
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:440:        a.download = 'bolt-selected-chats.json';
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:939:      a.download = 'bolt-api-keys-template.json';
+/home/z/my-project/app/lib/hooks/useDataOperations.ts:1014:      a.download = 'bolt-api-keys.json';
+/home/z/my-project/app/lib/hooks/useConnectionStatus.ts:4:const ACKNOWLEDGED_CONNECTION_ISSUE_KEY = 'bolt_acknowledged_connection_issue';
+/home/z/my-project/app/components/ui/Dialog.tsx:43:      className={classNames('text-lg font-medium text-bolt-elements-textPrimary flex items-center gap-2', className)}
+/home/z/my-project/app/components/ui/Dialog.tsx:54:      className={classNames('text-sm text-bolt-elements-textSecondary mt-1', className)}
+/home/z/my-project/app/components/ui/Dialog.tsx:119:            'fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-gray-950 rounded-lg shadow-xl border border-bolt-elements-borderColor z-[9999] w-[520px] focus:outline-none',
+/home/z/my-project/app/components/ui/Dialog.tsx:133:                  className="absolute top-3 right-3 text-bolt-elements-textTertiary hover:text-bolt-elements-textSecondary"
+/home/z/my-project/app/components/ui/Dialog.tsx:225:                  : 'bg-bolt-elements-item-backgroundAccent text-bolt-elements-item-contentAccent hover:bg-bolt-elements-button-primary-backgroundHover'
+/home/z/my-project/app/components/ui/Dialog.tsx:350:            ? 'bg-bolt-elements-item-backgroundAccent'
+/home/z/my-project/app/components/ui/Dialog.tsx:351:            : 'bg-bolt-elements-bg-depth-2 hover:bg-bolt-elements-item-backgroundActive',
+/home/z/my-project/app/components/ui/Dialog.tsx:370:                ? 'text-bolt-elements-item-contentAccent'
+/home/z/my-project/app/components/ui/Dialog.tsx:371:                : 'text-bolt-elements-textPrimary',
+/home/z/my-project/app/components/ui/Dialog.tsx:376:          {item.description && <p className="text-xs text-bolt-elements-textSecondary">{item.description}</p>}
+/home/z/my-project/app/components/ui/Dialog.tsx:389:            <span className="text-bolt-elements-item-contentAccent font-medium">{confirmLabel}</span>.
+/home/z/my-project/app/components/ui/Dialog.tsx:394:              <span className="text-sm font-medium text-bolt-elements-textSecondary">
+/home/z/my-project/app/components/ui/Dialog.tsx:401:                className="text-xs h-8 px-2 text-bolt-elements-textPrimary hover:text-bolt-elements-item-contentAccent hover:bg-bolt-elements-item-backgroundAccent bg-bolt-elements-bg-depth-2 dark:bg-transparent"
+/home/z/my-project/app/components/ui/Dialog.tsx:408:              className="pr-2 border rounded-md border-bolt-elements-borderColor bg-bolt-elements-bg-depth-2"
+/home/z/my-project/app/components/ui/Dialog.tsx:419:                  className="scrollbar-thin scrollbar-thumb-rounded scrollbar-thumb-bolt-elements-bg-depth-3"
+/home/z/my-project/app/components/ui/Dialog.tsx:424:                <div className="text-center py-4 text-sm text-bolt-elements-textTertiary">No items to display</div>
+/home/z/my-project/app/components/ui/Dialog.tsx:433:              className="border-bolt-elements-borderColor text-bolt-elements-textPrimary hover:bg-bolt-elements-item-backgroundActive"
+/home/z/my-project/app/lib/services/importExportService.ts:72:          bolt_user_profile: this._safeGetItem('bolt_user_profile'),
+/home/z/my-project/app/lib/services/importExportService.ts:73:          bolt_settings: this._safeGetItem('bolt_settings'),
+/home/z/my-project/app/lib/services/importExportService.ts:74:          bolt_profile: this._safeGetItem('bolt_profile'),
+/home/z/my-project/app/lib/services/importExportService.ts:97:          viewed_features: this._safeGetItem('bolt_viewed_features'),
+/home/z/my-project/app/lib/services/importExportService.ts:98:          developer_mode: this._safeGetItem('bolt_developer_mode'),
+/home/z/my-project/app/lib/services/importExportService.ts:120:          bolt_tab_configuration: this._safeGetItem('bolt_tab_configuration'),
+/home/z/my-project/app/lib/services/importExportService.ts:141:          acknowledged_debug_issues: this._safeGetItem('bolt_acknowledged_debug_issues'),
+/home/z/my-project/app/lib/services/importExportService.ts:142:          acknowledged_connection_issue: this._safeGetItem('bolt_acknowledged_connection_issue'),
+/home/z/my-project/app/lib/services/importExportService.ts:146:          bolt_read_logs: this._safeGetItem('bolt_read_logs'),
+/home/z/my-project/app/lib/services/importExportService.ts:155:          last_acknowledged_update: this._safeGetItem('bolt_last_acknowledged_version'),
+/home/z/my-project/app/lib/services/importExportService.ts:349:    localStorage.removeItem('bolt_chat_history');
+/home/z/my-project/app/lib/services/importExportService.ts:424:          this._safeSetItem('bolt_tab_configuration', data.ui.bolt_tab_configuration);
+/home/z/my-project/app/lib/services/importExportService.ts:478:        'bolt_acknowledged_debug_issues',
+/home/z/my-project/app/lib/services/importExportService.ts:479:        'bolt_acknowledged_connection_issue',
+/home/z/my-project/app/lib/services/importExportService.ts:481:        'bolt_read_logs',
+/home/z/my-project/app/lib/services/importExportService.ts:519:          this._safeSetItem('bolt_last_acknowledged_version', data.updates.last_acknowledged_update);
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:65:        <h3 className="text-lg font-semibold text-bolt-elements-textPrimary flex items-center gap-2">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:66:          <div className="w-2 h-2 rounded-full bg-bolt-elements-item-contentAccent"></div>
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:71:          className="text-sm bg-transparent hover:bg-bolt-elements-bg-depth-2 text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary rounded-lg flex items-center gap-2 transition-all duration-200"
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:82:            className="group flex items-center gap-4 p-4 rounded-xl bg-bolt-elements-bg-depth-3 hover:bg-bolt-elements-bg-depth-2 border border-transparent hover:border-bolt-elements-borderColor transition-all duration-200"
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:86:                className="w-12 h-12 rounded-xl shadow-md cursor-pointer transition-all duration-200 hover:scale-110 ring-2 ring-transparent hover:ring-bolt-elements-borderColorActive"
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:101:              <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-bolt-elements-bg-depth-1 rounded-full flex items-center justify-center shadow-sm">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:102:                <span className="i-ph:pencil-simple text-xs text-bolt-elements-textSecondary" />
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:106:              <div className="font-semibold text-bolt-elements-textPrimary transition-colors">{role.label}</div>
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:107:              <div className="text-sm text-bolt-elements-textSecondary line-clamp-2 leading-relaxed">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:110:              <div className="text-xs text-bolt-elements-textTertiary font-mono mt-1 px-2 py-1 bg-bolt-elements-bg-depth-1 rounded-md inline-block">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:122:      <h3 className="text-lg font-semibold text-bolt-elements-textPrimary flex items-center gap-2">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:123:        <div className="w-2 h-2 rounded-full bg-bolt-elements-item-contentAccent"></div>
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:135:                ? 'bg-bolt-elements-item-backgroundAccent border-bolt-elements-borderColorActive shadow-lg'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:136:                : 'bg-bolt-elements-background-depth-3 border-bolt-elements-borderColor hover:border-bolt-elements-borderColorActive hover:bg-bolt-elements-bg-depth-2'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:142:                  font.includes(f.key) ? 'text-bolt-elements-item-contentAccent' : 'text-bolt-elements-textPrimary'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:150:                  font.includes(f.key) ? 'text-bolt-elements-item-contentAccent' : 'text-bolt-elements-textSecondary'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:156:                <div className="w-6 h-6 mx-auto bg-bolt-elements-item-contentAccent rounded-full flex items-center justify-center">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:169:      <h3 className="text-lg font-semibold text-bolt-elements-textPrimary flex items-center gap-2">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:170:        <div className="w-2 h-2 rounded-full bg-bolt-elements-item-contentAccent"></div>
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:194:                      ? 'border-3 border-bolt-elements-borderColorActive bg-bolt-elements-item-backgroundAccent text-bolt-elements-item-contentAccent'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:195:                      : 'border-2 border-bolt-elements-borderColor hover:border-bolt-elements-borderColorActive text-bolt-elements-textSecondary'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:199:                        ? 'bg-bolt-elements-item-backgroundAccent text-bolt-elements-item-contentAccent shadow-lg'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:200:                        : 'bg-bolt-elements-bg-depth-3 hover:bg-bolt-elements-bg-depth-2 text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:206:                      : 'var(--bolt-elements-bg-depth-3)',
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:207:                    color: isSelected ? 'white' : 'var(--bolt-elements-textSecondary)',
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:212:                  <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-bolt-elements-bg-depth-1 bg-opacity-20">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:283:              <DialogTitle className="text-2xl font-bold text-bolt-elements-textPrimary">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:286:              <DialogDescription className="text-bolt-elements-textSecondary leading-relaxed">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:293:            <div className="flex gap-1 p-1 bg-bolt-elements-bg-depth-3 rounded-xl">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:304:                      ? 'bg-bolt-elements-background-depth-3 text-bolt-elements-textPrimary shadow-md'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:305:                      : 'bg-bolt-elements-background-depth-2 text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary hover:bg-bolt-elements-bg-depth-2'
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:323:              <div className="text-sm text-bolt-elements-textSecondary">
+/home/z/my-project/app/components/ui/ColorSchemeDialog.tsx:333:                  className="bg-bolt-elements-button-primary-background hover:bg-bolt-elements-button-primary-backgroundHover text-bolt-elements-button-primary-text"
+/home/z/my-project/app/lib/api/updates.ts:59:      'https://raw.githubusercontent.com/stackblitz-labs/bolt.diy/main/package.json',
+/home/z/my-project/app/components/ui/FilterChip.tsx:49:          : 'bg-bolt-elements-background-depth-2 dark:bg-bolt-elements-background-depth-3 text-bolt-elements-textSecondary dark:text-bolt-elements-textSecondary-dark border border-bolt-elements-borderColor dark:border-bolt-elements-borderColor-dark',
+/home/z/my-project/app/components/ui/FilterChip.tsx:66:                : 'text-bolt-elements-textPrimary dark:text-bolt-elements-textPrimary-dark'
+/home/z/my-project/app/components/ui/FilterChip.tsx:80:            'ml-1 p-0.5 rounded-full hover:bg-bolt-elements-background-depth-3 dark:hover:bg-bolt-elements-background-depth-4 transition-colors',
+/home/z/my-project/app/components/ui/FilterChip.tsx:83:              : 'text-bolt-elements-textTertiary dark:text-bolt-elements-textTertiary-dark',
+/home/z/my-project/app/components/ui/SearchInput.tsx:40:            'absolute left-3 top-1/2 -translate-y-1/2 text-bolt-elements-textTertiary',
+/home/z/my-project/app/components/ui/SearchInput.tsx:68:              className="absolute right-3 top-1/2 -translate-y-1/2 text-bolt-elements-textTertiary hover:text-bolt-elements-textSecondary p-1 rounded-full hover:bg-bolt-elements-background-depth-2"
+/home/z/my-project/app/components/ui/IconButton.tsx:49:            'flex items-center text-bolt-elements-item-contentDefault bg-transparent enabled:hover:text-bolt-elements-item-contentActive rounded-md p-1 enabled:hover:bg-bolt-elements-item-backgroundActive disabled:cursor-not-allowed focus:outline-none',
+/home/z/my-project/app/components/ui/Dropdown.tsx:22:      'text-bolt-elements-textPrimary hover:text-bolt-elements-textPrimary',
+/home/z/my-project/app/components/ui/Dropdown.tsx:23:      'hover:bg-bolt-elements-background-depth-3',
+/home/z/my-project/app/components/ui/Dropdown.tsx:34:export const DropdownSeparator = () => <DropdownMenu.Separator className="h-px bg-bolt-elements-borderColor my-1" />;
+/home/z/my-project/app/components/ui/Dropdown.tsx:45:            'bg-bolt-elements-background-depth-2',
+/home/z/my-project/app/components/ui/Dropdown.tsx:46:            'border border-bolt-elements-borderColor',
+/home/z/my-project/app/components/ui/RepositoryStats.tsx:24:        <p className="text-sm font-medium text-bolt-elements-textPrimary dark:text-bolt-elements-textPrimary-dark">
+/home/z/my-project/app/components/ui/RepositoryStats.tsx:31:          <div className="flex items-center gap-2 text-bolt-elements-textPrimary dark:text-bolt-elements-textPrimary-dark">
+/home/z/my-project/app/components/ui/RepositoryStats.tsx:38:          <div className="flex items-center gap-2 text-bolt-elements-textPrimary dark:text-bolt-elements-textPrimary-dark">
+
+[Showing results with pagination = limit: 200]

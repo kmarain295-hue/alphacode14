@@ -1,0 +1,923 @@
+     1→import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+     2→import type { FileMap } from '~/lib/stores/files';
+     3→import { classNames } from '~/utils/classNames';
+     4→import { createScopedLogger, renderLogger } from '~/utils/logger';
+     5→import * as ContextMenu from '@radix-ui/react-context-menu';
+     6→import type { FileHistory } from '~/types/actions';
+     7→import { diffLines, type Change } from 'diff';
+     8→import { workbenchStore } from '~/lib/stores/workbench';
+     9→import { toast } from 'react-toastify';
+    10→import { path } from '~/utils/path';
+    11→
+    12→const logger = createScopedLogger('FileTree');
+    13→
+    14→const NODE_PADDING_LEFT = 8;
+    15→const DEFAULT_HIDDEN_FILES = [/\/node_modules\//, /\/\.next/, /\/\.astro/];
+    16→
+    17→interface Props {
+    18→  files?: FileMap;
+    19→  selectedFile?: string;
+    20→  onFileSelect?: (filePath: string) => void;
+    21→  rootFolder?: string;
+    22→  hideRoot?: boolean;
+    23→  collapsed?: boolean;
+    24→  allowFolderSelection?: boolean;
+    25→  hiddenFiles?: Array<string | RegExp>;
+    26→  unsavedFiles?: Set<string>;
+    27→  fileHistory?: Record<string, FileHistory>;
+    28→  className?: string;
+    29→}
+    30→
+    31→interface InlineInputProps {
+    32→  depth: number;
+    33→  placeholder: string;
+    34→  initialValue?: string;
+    35→  onSubmit: (value: string) => void;
+    36→  onCancel: () => void;
+    37→}
+    38→
+    39→export const FileTree = memo(
+    40→  ({
+    41→    files = {},
+    42→    onFileSelect,
+    43→    selectedFile,
+    44→    rootFolder,
+    45→    hideRoot = false,
+    46→    collapsed = false,
+    47→    allowFolderSelection = false,
+    48→    hiddenFiles,
+    49→    className,
+    50→    unsavedFiles,
+    51→    fileHistory = {},
+    52→  }: Props) => {
+    53→    renderLogger.trace('FileTree');
+    54→
+    55→    const computedHiddenFiles = useMemo(() => [...DEFAULT_HIDDEN_FILES, ...(hiddenFiles ?? [])], [hiddenFiles]);
+    56→
+    57→    const fileList = useMemo(() => {
+    58→      return buildFileList(files, rootFolder, hideRoot, computedHiddenFiles);
+    59→    }, [files, rootFolder, hideRoot, computedHiddenFiles]);
+    60→
+    61→    const [collapsedFolders, setCollapsedFolders] = useState(() => {
+    62→      return collapsed
+    63→        ? new Set(fileList.filter((item) => item.kind === 'folder').map((item) => item.fullPath))
+    64→        : new Set<string>();
+    65→    });
+    66→
+    67→    useEffect(() => {
+    68→      if (collapsed) {
+    69→        setCollapsedFolders(new Set(fileList.filter((item) => item.kind === 'folder').map((item) => item.fullPath)));
+    70→        return;
+    71→      }
+    72→
+    73→      setCollapsedFolders((prevCollapsed) => {
+    74→        const newCollapsed = new Set<string>();
+    75→
+    76→        for (const folder of fileList) {
+    77→          if (folder.kind === 'folder' && prevCollapsed.has(folder.fullPath)) {
+    78→            newCollapsed.add(folder.fullPath);
+    79→          }
+    80→        }
+    81→
+    82→        return newCollapsed;
+    83→      });
+    84→    }, [fileList, collapsed]);
+    85→
+    86→    const filteredFileList = useMemo(() => {
+    87→      const list = [];
+    88→
+    89→      let lastDepth = Number.MAX_SAFE_INTEGER;
+    90→
+    91→      for (const fileOrFolder of fileList) {
+    92→        const depth = fileOrFolder.depth;
+    93→
+    94→        // if the depth is equal we reached the end of the collaped group
+    95→        if (lastDepth === depth) {
+    96→          lastDepth = Number.MAX_SAFE_INTEGER;
+    97→        }
+    98→
+    99→        // ignore collapsed folders
+   100→        if (collapsedFolders.has(fileOrFolder.fullPath)) {
+   101→          lastDepth = Math.min(lastDepth, depth);
+   102→        }
+   103→
+   104→        // ignore files and folders below the last collapsed folder
+   105→        if (lastDepth < depth) {
+   106→          continue;
+   107→        }
+   108→
+   109→        list.push(fileOrFolder);
+   110→      }
+   111→
+   112→      return list;
+   113→    }, [fileList, collapsedFolders]);
+   114→
+   115→    const toggleCollapseState = (fullPath: string) => {
+   116→      setCollapsedFolders((prevSet) => {
+   117→        const newSet = new Set(prevSet);
+   118→
+   119→        if (newSet.has(fullPath)) {
+   120→          newSet.delete(fullPath);
+   121→        } else {
+   122→          newSet.add(fullPath);
+   123→        }
+   124→
+   125→        return newSet;
+   126→      });
+   127→    };
+   128→
+   129→    const onCopyPath = (fileOrFolder: FileNode | FolderNode) => {
+   130→      try {
+   131→        navigator.clipboard.writeText(fileOrFolder.fullPath);
+   132→      } catch (error) {
+   133→        logger.error(error);
+   134→      }
+   135→    };
+   136→
+   137→    const onCopyRelativePath = (fileOrFolder: FileNode | FolderNode) => {
+   138→      try {
+   139→        navigator.clipboard.writeText(fileOrFolder.fullPath.substring((rootFolder || '').length));
+   140→      } catch (error) {
+   141→        logger.error(error);
+   142→      }
+   143→    };
+   144→
+   145→    return (
+   146→      <div className={classNames('text-sm', className, 'overflow-y-auto modern-scrollbar')}>
+   147→        {filteredFileList.map((fileOrFolder) => {
+   148→          switch (fileOrFolder.kind) {
+   149→            case 'file': {
+   150→              return (
+   151→                <File
+   152→                  key={fileOrFolder.id}
+   153→                  selected={selectedFile === fileOrFolder.fullPath}
+   154→                  file={fileOrFolder}
+   155→                  unsavedChanges={unsavedFiles instanceof Set && unsavedFiles.has(fileOrFolder.fullPath)}
+   156→                  fileHistory={fileHistory}
+   157→                  onCopyPath={() => {
+   158→                    onCopyPath(fileOrFolder);
+   159→                  }}
+   160→                  onCopyRelativePath={() => {
+   161→                    onCopyRelativePath(fileOrFolder);
+   162→                  }}
+   163→                  onClick={() => {
+   164→                    onFileSelect?.(fileOrFolder.fullPath);
+   165→                  }}
+   166→                />
+   167→              );
+   168→            }
+   169→            case 'folder': {
+   170→              return (
+   171→                <Folder
+   172→                  key={fileOrFolder.id}
+   173→                  folder={fileOrFolder}
+   174→                  selected={allowFolderSelection && selectedFile === fileOrFolder.fullPath}
+   175→                  collapsed={collapsedFolders.has(fileOrFolder.fullPath)}
+   176→                  onCopyPath={() => {
+   177→                    onCopyPath(fileOrFolder);
+   178→                  }}
+   179→                  onCopyRelativePath={() => {
+   180→                    onCopyRelativePath(fileOrFolder);
+   181→                  }}
+   182→                  onClick={() => {
+   183→                    toggleCollapseState(fileOrFolder.fullPath);
+   184→                  }}
+   185→                />
+   186→              );
+   187→            }
+   188→            default: {
+   189→              return undefined;
+   190→            }
+   191→          }
+   192→        })}
+   193→      </div>
+   194→    );
+   195→  },
+   196→);
+   197→
+   198→export default FileTree;
+   199→
+   200→interface FolderProps {
+   201→  folder: FolderNode;
+   202→  collapsed: boolean;
+   203→  selected?: boolean;
+   204→  onCopyPath: () => void;
+   205→  onCopyRelativePath: () => void;
+   206→  onClick: () => void;
+   207→}
+   208→
+   209→interface FolderContextMenuProps {
+   210→  onCopyPath?: () => void;
+   211→  onCopyRelativePath?: () => void;
+   212→  children: ReactNode;
+   213→}
+   214→
+   215→function ContextMenuItem({ onSelect, children }: { onSelect?: () => void; children: ReactNode }) {
+   216→  return (
+   217→    <ContextMenu.Item
+   218→      onSelect={onSelect}
+   219→      className="flex items-center gap-2 px-2 py-1.5 outline-0 text-sm text-bolt-elements-textPrimary cursor-pointer ws-nowrap text-bolt-elements-item-contentDefault hover:text-bolt-elements-item-contentActive hover:bg-bolt-elements-item-backgroundActive rounded-md"
+   220→    >
+   221→      <span className="size-4 shrink-0"></span>
+   222→      <span>{children}</span>
+   223→    </ContextMenu.Item>
+   224→  );
+   225→}
+   226→
+   227→function InlineInput({ depth, placeholder, initialValue = '', onSubmit, onCancel }: InlineInputProps) {
+   228→  const inputRef = useRef<HTMLInputElement>(null);
+   229→
+   230→  useEffect(() => {
+   231→    const timer = setTimeout(() => {
+   232→      if (inputRef.current) {
+   233→        inputRef.current.focus();
+   234→
+   235→        if (initialValue) {
+   236→          inputRef.current.value = initialValue;
+   237→          inputRef.current.select();
+   238→        }
+   239→      }
+   240→    }, 50);
+   241→
+   242→    return () => clearTimeout(timer);
+   243→  }, [initialValue]);
+   244→
+   245→  const handleKeyDown = (e: React.KeyboardEvent) => {
+   246→    if (e.key === 'Enter') {
+   247→      const value = inputRef.current?.value.trim();
+   248→
+   249→      if (value) {
+   250→        onSubmit(value);
+   251→      }
+   252→    } else if (e.key === 'Escape') {
+   253→      onCancel();
+   254→    }
+   255→  };
+   256→
+   257→  return (
+   258→    <div
+   259→      className="flex items-center w-full px-2 bg-bolt-elements-background-depth-4 border border-bolt-elements-item-contentAccent py-0.5 text-bolt-elements-textPrimary"
+   260→      style={{ paddingLeft: `${6 + depth * NODE_PADDING_LEFT}px` }}
+   261→    >
+   262→      <div className="scale-120 shrink-0 i-ph:file-plus text-bolt-elements-textTertiary" />
+   263→      <input
+   264→        ref={inputRef}
+   265→        type="text"
+   266→        className="ml-2 flex-1 bg-transparent border-none outline-none py-0.5 text-sm text-bolt-elements-textPrimary placeholder:text-bolt-elements-textTertiary min-w-0"
+   267→        placeholder={placeholder}
+   268→        onKeyDown={handleKeyDown}
+   269→        onBlur={() => {
+   270→          setTimeout(() => {
+   271→            if (document.activeElement !== inputRef.current) {
+   272→              onCancel();
+   273→            }
+   274→          }, 100);
+   275→        }}
+   276→      />
+   277→    </div>
+   278→  );
+   279→}
+   280→
+   281→function FileContextMenu({
+   282→  onCopyPath,
+   283→  onCopyRelativePath,
+   284→  fullPath,
+   285→  children,
+   286→}: FolderContextMenuProps & { fullPath: string }) {
+   287→  const [isCreatingFile, setIsCreatingFile] = useState(false);
+   288→  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+   289→  const [isDragging, setIsDragging] = useState(false);
+   290→  const depth = useMemo(() => fullPath.split('/').length, [fullPath]);
+   291→  const fileName = useMemo(() => path.basename(fullPath), [fullPath]);
+   292→
+   293→  const isFolder = useMemo(() => {
+   294→    const files = workbenchStore.files.get();
+   295→    const fileEntry = files[fullPath];
+   296→
+   297→    return !fileEntry || fileEntry.type === 'folder';
+   298→  }, [fullPath]);
+   299→
+   300→  const targetPath = useMemo(() => {
+   301→    return isFolder ? fullPath : path.dirname(fullPath);
+   302→  }, [fullPath, isFolder]);
+   303→
+   304→  const handleDragOver = useCallback((e: React.DragEvent) => {
+   305→    e.preventDefault();
+   306→    e.stopPropagation();
+   307→    setIsDragging(true);
+   308→  }, []);
+   309→
+   310→  const handleDragLeave = useCallback((e: React.DragEvent) => {
+   311→    e.preventDefault();
+   312→    e.stopPropagation();
+   313→    setIsDragging(false);
+   314→  }, []);
+   315→
+   316→  const handleDrop = useCallback(
+   317→    async (e: React.DragEvent) => {
+   318→      e.preventDefault();
+   319→      e.stopPropagation();
+   320→
+   321→      const items = Array.from(e.dataTransfer.items);
+   322→      const files = items.filter((item) => item.kind === 'file');
+   323→
+   324→      for (const item of files) {
+   325→        const file = item.getAsFile();
+   326→
+   327→        if (file) {
+   328→          try {
+   329→            const filePath = path.join(fullPath, file.name);
+   330→
+   331→            // Convert file to binary data (Uint8Array)
+   332→            const arrayBuffer = await file.arrayBuffer();
+   333→            const binaryContent = new Uint8Array(arrayBuffer);
+   334→
+   335→            const success = await workbenchStore.createFile(filePath, binaryContent);
+   336→
+   337→            if (success) {
+   338→              toast.success(`File ${file.name} uploaded successfully`);
+   339→            } else {
+   340→              toast.error(`Failed to upload file ${file.name}`);
+   341→            }
+   342→          } catch (error) {
+   343→            toast.error(`Error uploading ${file.name}`);
+   344→            logger.error(error);
+   345→          }
+   346→        }
+   347→      }
+   348→
+   349→      setIsDragging(false);
+   350→    },
+   351→    [fullPath],
+   352→  );
+   353→
+   354→  const handleCreateFile = async (fileName: string) => {
+   355→    const newFilePath = path.join(targetPath, fileName);
+   356→    const success = await workbenchStore.createFile(newFilePath, '');
+   357→
+   358→    if (success) {
+   359→      toast.success('File created successfully');
+   360→    } else {
+   361→      toast.error('Failed to create file');
+   362→    }
+   363→
+   364→    setIsCreatingFile(false);
+   365→  };
+   366→
+   367→  const handleCreateFolder = async (folderName: string) => {
+   368→    const newFolderPath = path.join(targetPath, folderName);
+   369→    const success = await workbenchStore.createFolder(newFolderPath);
+   370→
+   371→    if (success) {
+   372→      toast.success('Folder created successfully');
+   373→    } else {
+   374→      toast.error('Failed to create folder');
+   375→    }
+   376→
+   377→    setIsCreatingFolder(false);
+   378→  };
+   379→
+   380→  const handleDelete = async () => {
+   381→    try {
+   382→      if (!confirm(`Are you sure you want to delete ${isFolder ? 'folder' : 'file'}: ${fileName}?`)) {
+   383→        return;
+   384→      }
+   385→
+   386→      let success;
+   387→
+   388→      if (isFolder) {
+   389→        success = await workbenchStore.deleteFolder(fullPath);
+   390→      } else {
+   391→        success = await workbenchStore.deleteFile(fullPath);
+   392→      }
+   393→
+   394→      if (success) {
+   395→        toast.success(`${isFolder ? 'Folder' : 'File'} deleted successfully`);
+   396→      } else {
+   397→        toast.error(`Failed to delete ${isFolder ? 'folder' : 'file'}`);
+   398→      }
+   399→    } catch (error) {
+   400→      toast.error(`Error deleting ${isFolder ? 'folder' : 'file'}`);
+   401→      logger.error(error);
+   402→    }
+   403→  };
+   404→
+   405→  // Handler for locking a file with full lock
+   406→  const handleLockFile = () => {
+   407→    try {
+   408→      if (isFolder) {
+   409→        return;
+   410→      }
+   411→
+   412→      const success = workbenchStore.lockFile(fullPath);
+   413→
+   414→      if (success) {
+   415→        toast.success(`File locked successfully`);
+   416→      } else {
+   417→        toast.error(`Failed to lock file`);
+   418→      }
+   419→    } catch (error) {
+   420→      toast.error(`Error locking file`);
+   421→      logger.error(error);
+   422→    }
+   423→  };
+   424→
+   425→  // Handler for unlocking a file
+   426→  const handleUnlockFile = () => {
+   427→    try {
+   428→      if (isFolder) {
+   429→        return;
+   430→      }
+   431→
+   432→      const success = workbenchStore.unlockFile(fullPath);
+   433→
+   434→      if (success) {
+   435→        toast.success(`File unlocked successfully`);
+   436→      } else {
+   437→        toast.error(`Failed to unlock file`);
+   438→      }
+   439→    } catch (error) {
+   440→      toast.error(`Error unlocking file`);
+   441→      logger.error(error);
+   442→    }
+   443→  };
+   444→
+   445→  // Handler for locking a folder with full lock
+   446→  const handleLockFolder = () => {
+   447→    try {
+   448→      if (!isFolder) {
+   449→        return;
+   450→      }
+   451→
+   452→      const success = workbenchStore.lockFolder(fullPath);
+   453→
+   454→      if (success) {
+   455→        toast.success(`Folder locked successfully`);
+   456→      } else {
+   457→        toast.error(`Failed to lock folder`);
+   458→      }
+   459→    } catch (error) {
+   460→      toast.error(`Error locking folder`);
+   461→      logger.error(error);
+   462→    }
+   463→  };
+   464→
+   465→  // Handler for unlocking a folder
+   466→  const handleUnlockFolder = () => {
+   467→    try {
+   468→      if (!isFolder) {
+   469→        return;
+   470→      }
+   471→
+   472→      const success = workbenchStore.unlockFolder(fullPath);
+   473→
+   474→      if (success) {
+   475→        toast.success(`Folder unlocked successfully`);
+   476→      } else {
+   477→        toast.error(`Failed to unlock folder`);
+   478→      }
+   479→    } catch (error) {
+   480→      toast.error(`Error unlocking folder`);
+   481→      logger.error(error);
+   482→    }
+   483→  };
+   484→
+   485→  return (
+   486→    <>
+   487→      <ContextMenu.Root>
+   488→        <ContextMenu.Trigger>
+   489→          <div
+   490→            onDragOver={handleDragOver}
+   491→            onDragLeave={handleDragLeave}
+   492→            onDrop={handleDrop}
+   493→            className={classNames('relative', {
+   494→              'bg-bolt-elements-background-depth-2 border border-dashed border-bolt-elements-item-contentAccent rounded-md':
+   495→                isDragging,
+   496→            })}
+   497→          >
+   498→            {children}
+   499→          </div>
+   500→        </ContextMenu.Trigger>
+   501→        <ContextMenu.Portal>
+   502→          <ContextMenu.Content
+   503→            style={{ zIndex: 998 }}
+   504→            className="border border-bolt-elements-borderColor rounded-md z-context-menu bg-bolt-elements-background-depth-1 dark:bg-bolt-elements-background-depth-2 data-[state=open]:animate-in animate-duration-100 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98 w-56"
+   505→          >
+   506→            <ContextMenu.Group className="p-1 border-b-px border-solid border-bolt-elements-borderColor">
+   507→              <ContextMenuItem onSelect={() => setIsCreatingFile(true)}>
+   508→                <div className="flex items-center gap-2">
+   509→                  <div className="i-ph:file-plus" />
+   510→                  New File
+   511→                </div>
+   512→              </ContextMenuItem>
+   513→              <ContextMenuItem onSelect={() => setIsCreatingFolder(true)}>
+   514→                <div className="flex items-center gap-2">
+   515→                  <div className="i-ph:folder-plus" />
+   516→                  New Folder
+   517→                </div>
+   518→              </ContextMenuItem>
+   519→            </ContextMenu.Group>
+   520→            <ContextMenu.Group className="p-1">
+   521→              <ContextMenuItem onSelect={onCopyPath}>Copy path</ContextMenuItem>
+   522→              <ContextMenuItem onSelect={onCopyRelativePath}>Copy relative path</ContextMenuItem>
+   523→            </ContextMenu.Group>
+   524→            {/* Add lock/unlock options for files and folders */}
+   525→            <ContextMenu.Group className="p-1 border-t-px border-solid border-bolt-elements-borderColor">
+   526→              {!isFolder ? (
+   527→                <>
+   528→                  <ContextMenuItem onSelect={handleLockFile}>
+   529→                    <div className="flex items-center gap-2">
+   530→                      <div className="i-ph:lock-simple" />
+   531→                      Lock File
+   532→                    </div>
+   533→                  </ContextMenuItem>
+   534→                  <ContextMenuItem onSelect={handleUnlockFile}>
+   535→                    <div className="flex items-center gap-2">
+   536→                      <div className="i-ph:lock-key-open" />
+   537→                      Unlock File
+   538→                    </div>
+   539→                  </ContextMenuItem>
+   540→                </>
+   541→              ) : (
+   542→                <>
+   543→                  <ContextMenuItem onSelect={handleLockFolder}>
+   544→                    <div className="flex items-center gap-2">
+   545→                      <div className="i-ph:lock-simple" />
+   546→                      Lock Folder
+   547→                    </div>
+   548→                  </ContextMenuItem>
+   549→                  <ContextMenuItem onSelect={handleUnlockFolder}>
+   550→                    <div className="flex items-center gap-2">
+   551→                      <div className="i-ph:lock-key-open" />
+   552→                      Unlock Folder
+   553→                    </div>
+   554→                  </ContextMenuItem>
+   555→                </>
+   556→              )}
+   557→            </ContextMenu.Group>
+   558→            {/* Add delete option in a new group */}
+   559→            <ContextMenu.Group className="p-1 border-t-px border-solid border-bolt-elements-borderColor">
+   560→              <ContextMenuItem onSelect={handleDelete}>
+   561→                <div className="flex items-center gap-2 text-red-500">
+   562→                  <div className="i-ph:trash" />
+   563→                  Delete {isFolder ? 'Folder' : 'File'}
+   564→                </div>
+   565→              </ContextMenuItem>
+   566→            </ContextMenu.Group>
+   567→          </ContextMenu.Content>
+   568→        </ContextMenu.Portal>
+   569→      </ContextMenu.Root>
+   570→      {isCreatingFile && (
+   571→        <InlineInput
+   572→          depth={depth}
+   573→          placeholder="Enter file name..."
+   574→          onSubmit={handleCreateFile}
+   575→          onCancel={() => setIsCreatingFile(false)}
+   576→        />
+   577→      )}
+   578→      {isCreatingFolder && (
+   579→        <InlineInput
+   580→          depth={depth}
+   581→          placeholder="Enter folder name..."
+   582→          onSubmit={handleCreateFolder}
+   583→          onCancel={() => setIsCreatingFolder(false)}
+   584→        />
+   585→      )}
+   586→    </>
+   587→  );
+   588→}
+   589→
+   590→function Folder({ folder, collapsed, selected = false, onCopyPath, onCopyRelativePath, onClick }: FolderProps) {
+   591→  // Check if the folder is locked
+   592→  const { isLocked } = workbenchStore.isFolderLocked(folder.fullPath);
+   593→
+   594→  return (
+   595→    <FileContextMenu onCopyPath={onCopyPath} onCopyRelativePath={onCopyRelativePath} fullPath={folder.fullPath}>
+   596→      <NodeButton
+   597→        className={classNames('group', {
+   598→          'bg-transparent text-bolt-elements-item-contentDefault hover:text-bolt-elements-item-contentActive hover:bg-bolt-elements-item-backgroundActive':
+   599→            !selected,
+   600→          'bg-bolt-elements-item-backgroundAccent text-bolt-elements-item-contentAccent': selected,
+   601→        })}
+   602→        depth={folder.depth}
+   603→        iconClasses={classNames({
+   604→          'i-ph:caret-right scale-98': collapsed,
+   605→          'i-ph:caret-down scale-98': !collapsed,
+   606→        })}
+   607→        onClick={onClick}
+   608→      >
+   609→        <div className="flex items-center w-full">
+   610→          <div className="flex-1 truncate pr-2">{folder.name}</div>
+   611→          {isLocked && (
+   612→            <span
+   613→              className={classNames('shrink-0', 'i-ph:lock-simple scale-80 text-red-500')}
+   614→              title={'Folder is locked'}
+   615→            />
+   616→          )}
+   617→        </div>
+   618→      </NodeButton>
+   619→    </FileContextMenu>
+   620→  );
+   621→}
+   622→
+   623→interface FileProps {
+   624→  file: FileNode;
+   625→  selected: boolean;
+   626→  unsavedChanges?: boolean;
+   627→  fileHistory?: Record<string, FileHistory>;
+   628→  onCopyPath: () => void;
+   629→  onCopyRelativePath: () => void;
+   630→  onClick: () => void;
+   631→}
+   632→
+   633→function File({
+   634→  file,
+   635→  onClick,
+   636→  onCopyPath,
+   637→  onCopyRelativePath,
+   638→  selected,
+   639→  unsavedChanges = false,
+   640→  fileHistory = {},
+   641→}: FileProps) {
+   642→  const { depth, name, fullPath } = file;
+   643→
+   644→  // Check if the file is locked
+   645→  const { locked } = workbenchStore.isFileLocked(fullPath);
+   646→
+   647→  const fileModifications = fileHistory[fullPath];
+   648→
+   649→  const { additions, deletions } = useMemo(() => {
+   650→    if (!fileModifications?.originalContent) {
+   651→      return { additions: 0, deletions: 0 };
+   652→    }
+   653→
+   654→    const normalizedOriginal = fileModifications.originalContent.replace(/\r\n/g, '\n');
+   655→    const normalizedCurrent =
+   656→      fileModifications.versions[fileModifications.versions.length - 1]?.content.replace(/\r\n/g, '\n') || '';
+   657→
+   658→    if (normalizedOriginal === normalizedCurrent) {
+   659→      return { additions: 0, deletions: 0 };
+   660→    }
+   661→
+   662→    const changes = diffLines(normalizedOriginal, normalizedCurrent, {
+   663→      newlineIsToken: false,
+   664→      ignoreWhitespace: true,
+   665→      ignoreCase: false,
+   666→    });
+   667→
+   668→    return changes.reduce(
+   669→      (acc: { additions: number; deletions: number }, change: Change) => {
+   670→        if (change.added) {
+   671→          acc.additions += change.value.split('\n').length;
+   672→        }
+   673→
+   674→        if (change.removed) {
+   675→          acc.deletions += change.value.split('\n').length;
+   676→        }
+   677→
+   678→        return acc;
+   679→      },
+   680→      { additions: 0, deletions: 0 },
+   681→    );
+   682→  }, [fileModifications]);
+   683→
+   684→  const showStats = additions > 0 || deletions > 0;
+   685→
+   686→  return (
+   687→    <FileContextMenu onCopyPath={onCopyPath} onCopyRelativePath={onCopyRelativePath} fullPath={fullPath}>
+   688→      <NodeButton
+   689→        className={classNames('group', {
+   690→          'bg-transparent hover:bg-bolt-elements-item-backgroundActive text-bolt-elements-item-contentDefault':
+   691→            !selected,
+   692→          'bg-bolt-elements-item-backgroundAccent text-bolt-elements-item-contentAccent': selected,
+   693→        })}
+   694→        depth={depth}
+   695→        iconClasses={classNames('i-ph:file-duotone scale-98', {
+   696→          'group-hover:text-bolt-elements-item-contentActive': !selected,
+   697→        })}
+   698→        onClick={onClick}
+   699→      >
+   700→        <div
+   701→          className={classNames('flex items-center', {
+   702→            'group-hover:text-bolt-elements-item-contentActive': !selected,
+   703→          })}
+   704→        >
+   705→          <div className="flex-1 truncate pr-2">{name}</div>
+   706→          <div className="flex items-center gap-1">
+   707→            {showStats && (
+   708→              <div className="flex items-center gap-1 text-xs">
+   709→                {additions > 0 && <span className="text-green-500">+{additions}</span>}
+   710→                {deletions > 0 && <span className="text-red-500">-{deletions}</span>}
+   711→              </div>
+   712→            )}
+   713→            {locked && (
+   714→              <span
+   715→                className={classNames('shrink-0', 'i-ph:lock-simple scale-80 text-red-500')}
+   716→                title={'File is locked'}
+   717→              />
+   718→            )}
+   719→            {unsavedChanges && <span className="i-ph:circle-fill scale-68 shrink-0 text-orange-500" />}
+   720→          </div>
+   721→        </div>
+   722→      </NodeButton>
+   723→    </FileContextMenu>
+   724→  );
+   725→}
+   726→
+   727→interface ButtonProps {
+   728→  depth: number;
+   729→  iconClasses: string;
+   730→  children: ReactNode;
+   731→  className?: string;
+   732→  onClick?: () => void;
+   733→}
+   734→
+   735→function NodeButton({ depth, iconClasses, onClick, className, children }: ButtonProps) {
+   736→  return (
+   737→    <button
+   738→      className={classNames(
+   739→        'flex items-center gap-1.5 w-full pr-2 border-2 border-transparent text-faded py-0.5',
+   740→        className,
+   741→      )}
+   742→      style={{ paddingLeft: `${6 + depth * NODE_PADDING_LEFT}px` }}
+   743→      onClick={() => onClick?.()}
+   744→    >
+   745→      <div className={classNames('scale-120 shrink-0', iconClasses)}></div>
+   746→      <div className="truncate w-full text-left">{children}</div>
+   747→    </button>
+   748→  );
+   749→}
+   750→
+   751→type Node = FileNode | FolderNode;
+   752→
+   753→interface BaseNode {
+   754→  id: number;
+   755→  depth: number;
+   756→  name: string;
+   757→  fullPath: string;
+   758→}
+   759→
+   760→interface FileNode extends BaseNode {
+   761→  kind: 'file';
+   762→}
+   763→
+   764→interface FolderNode extends BaseNode {
+   765→  kind: 'folder';
+   766→}
+   767→
+   768→function buildFileList(
+   769→  files: FileMap,
+   770→  rootFolder = '/',
+   771→  hideRoot: boolean,
+   772→  hiddenFiles: Array<string | RegExp>,
+   773→): Node[] {
+   774→  const folderPaths = new Set<string>();
+   775→  const fileList: Node[] = [];
+   776→
+   777→  let defaultDepth = 0;
+   778→
+   779→  if (rootFolder === '/' && !hideRoot) {
+   780→    defaultDepth = 1;
+   781→    fileList.push({ kind: 'folder', name: '/', depth: 0, id: 0, fullPath: '/' });
+   782→  }
+   783→
+   784→  for (const [filePath, dirent] of Object.entries(files)) {
+   785→    const segments = filePath.split('/').filter((segment) => segment);
+   786→    const fileName = segments.at(-1);
+   787→
+   788→    if (!fileName || isHiddenFile(filePath, fileName, hiddenFiles)) {
+   789→      continue;
+   790→    }
+   791→
+   792→    let currentPath = '';
+   793→
+   794→    let i = 0;
+   795→    let depth = 0;
+   796→
+   797→    while (i < segments.length) {
+   798→      const name = segments[i];
+   799→      const fullPath = (currentPath += `/${name}`);
+   800→
+   801→      if (!fullPath.startsWith(rootFolder) || (hideRoot && fullPath === rootFolder)) {
+   802→        i++;
+   803→        continue;
+   804→      }
+   805→
+   806→      if (i === segments.length - 1 && dirent?.type === 'file') {
+   807→        fileList.push({
+   808→          kind: 'file',
+   809→          id: fileList.length,
+   810→          name,
+   811→          fullPath,
+   812→          depth: depth + defaultDepth,
+   813→        });
+   814→      } else if (!folderPaths.has(fullPath)) {
+   815→        folderPaths.add(fullPath);
+   816→
+   817→        fileList.push({
+   818→          kind: 'folder',
+   819→          id: fileList.length,
+   820→          name,
+   821→          fullPath,
+   822→          depth: depth + defaultDepth,
+   823→        });
+   824→      }
+   825→
+   826→      i++;
+   827→      depth++;
+   828→    }
+   829→  }
+   830→
+   831→  return sortFileList(rootFolder, fileList, hideRoot);
+   832→}
+   833→
+   834→function isHiddenFile(filePath: string, fileName: string, hiddenFiles: Array<string | RegExp>) {
+   835→  return hiddenFiles.some((pathOrRegex) => {
+   836→    if (typeof pathOrRegex === 'string') {
+   837→      return fileName === pathOrRegex;
+   838→    }
+   839→
+   840→    return pathOrRegex.test(filePath);
+   841→  });
+   842→}
+   843→
+   844→/**
+   845→ * Sorts the given list of nodes into a tree structure (still a flat list).
+   846→ *
+   847→ * This function organizes the nodes into a hierarchical structure based on their paths,
+   848→ * with folders appearing before files and all items sorted alphabetically within their level.
+   849→ *
+   850→ * @note This function mutates the given `nodeList` array for performance reasons.
+   851→ *
+   852→ * @param rootFolder - The path of the root folder to start the sorting from.
+   853→ * @param nodeList - The list of nodes to be sorted.
+   854→ *
+   855→ * @returns A new array of nodes sorted in depth-first order.
+   856→ */
+   857→function sortFileList(rootFolder: string, nodeList: Node[], hideRoot: boolean): Node[] {
+   858→  logger.trace('sortFileList');
+   859→
+   860→  const nodeMap = new Map<string, Node>();
+   861→  const childrenMap = new Map<string, Node[]>();
+   862→
+   863→  // pre-sort nodes by name and type
+   864→  nodeList.sort((a, b) => compareNodes(a, b));
+   865→
+   866→  for (const node of nodeList) {
+   867→    nodeMap.set(node.fullPath, node);
+   868→
+   869→    const parentPath = node.fullPath.slice(0, node.fullPath.lastIndexOf('/'));
+   870→
+   871→    if (parentPath !== rootFolder.slice(0, rootFolder.lastIndexOf('/'))) {
+   872→      if (!childrenMap.has(parentPath)) {
+   873→        childrenMap.set(parentPath, []);
+   874→      }
+   875→
+   876→      childrenMap.get(parentPath)?.push(node);
+   877→    }
+   878→  }
+   879→
+   880→  const sortedList: Node[] = [];
+   881→
+   882→  const depthFirstTraversal = (path: string): void => {
+   883→    const node = nodeMap.get(path);
+   884→
+   885→    if (node) {
+   886→      sortedList.push(node);
+   887→    }
+   888→
+   889→    const children = childrenMap.get(path);
+   890→
+   891→    if (children) {
+   892→      for (const child of children) {
+   893→        if (child.kind === 'folder') {
+   894→          depthFirstTraversal(child.fullPath);
+   895→        } else {
+   896→          sortedList.push(child);
+   897→        }
+   898→      }
+   899→    }
+   900→  };
+   901→
+   902→  if (hideRoot) {
+   903→    // if root is hidden, start traversal from its immediate children
+   904→    const rootChildren = childrenMap.get(rootFolder) || [];
+   905→
+   906→    for (const child of rootChildren) {
+   907→      depthFirstTraversal(child.fullPath);
+   908→    }
+   909→  } else {
+   910→    depthFirstTraversal(rootFolder);
+   911→  }
+   912→
+   913→  return sortedList;
+   914→}
+   915→
+   916→function compareNodes(a: Node, b: Node): number {
+   917→  if (a.kind !== b.kind) {
+   918→    return a.kind === 'folder' ? -1 : 1;
+   919→  }
+   920→
+   921→  return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+   922→}
+   923→

@@ -1,0 +1,723 @@
+     1→import { tool } from 'ai';
+     2→import { z } from 'zod';
+     3→import fs from 'node:fs';
+     4→import path from 'node:path';
+     5→import os from 'node:os';
+     6→import crypto from 'node:crypto';
+     7→import { execFile } from 'node:child_process';
+     8→import { createScopedLogger } from '~/utils/logger';
+     9→import type { ToolSet } from 'ai';
+    10→
+    11→const logger = createScopedLogger('sdk-tools');
+    12→
+    13→/** Directory where generated media files (audio, etc.) are stored for serving. */
+    14→const MEDIA_DIR = path.join(os.tmpdir(), 'bolt-media');
+    15→
+    16→function ensureMediaDir() {
+    17→  try {
+    18→    if (!fs.existsSync(MEDIA_DIR)) {
+    19→      fs.mkdirSync(MEDIA_DIR, { recursive: true });
+    20→    }
+    21→  } catch {
+    22→    // ignore
+    23→  }
+    24→}
+    25→
+    26→/**
+    27→ * Saves a binary buffer to the temp media directory and returns a URL path
+    28→ * that the /api/media route can serve. Used by TTS (and potentially other
+    29→ * binary-output tools) so the audio can be played in the browser without
+    30→ * sending a huge base64 string back to the LLM.
+    31→ */
+    32→function saveMediaFile(data: Buffer, ext: string): string {
+    33→  ensureMediaDir();
+    34→  const id = crypto.randomUUID();
+    35→  const filename = `${id}.${ext}`;
+    36→  const filepath = path.join(MEDIA_DIR, filename);
+    37→  fs.writeFileSync(filepath, data);
+    38→  return `/api/media?id=${id}&ext=${ext}`;
+    39→}
+    40→
+    41→interface SdkConfig {
+    42→  baseUrl: string;
+    43→  apiKey: string;
+    44→  chatId?: string;
+    45→  userId?: string;
+    46→  token?: string;
+    47→}
+    48→
+    49→let cachedSdkConfig: SdkConfig | null = null;
+    50→
+    51→function loadSdkConfig(): SdkConfig | null {
+    52→  if (cachedSdkConfig) {
+    53→    return cachedSdkConfig;
+    54→  }
+    55→
+    56→  const searchPaths = [
+    57→    path.resolve(process.cwd(), '.z-ai-config'),
+    58→    path.join(os.homedir(), '.z-ai-config'),
+    59→    '/etc/.z-ai-config',
+    60→  ];
+    61→
+    62→  for (const p of searchPaths) {
+    63→    try {
+    64→      if (fs.existsSync(p)) {
+    65→        const raw = fs.readFileSync(p, 'utf-8');
+    66→        const cfg = JSON.parse(raw) as SdkConfig;
+    67→
+    68→        if (cfg.baseUrl && cfg.apiKey) {
+    69→          cachedSdkConfig = cfg;
+    70→          return cfg;
+    71→        }
+    72→      }
+    73→    } catch {
+    74→      // try next path
+    75→    }
+    76→  }
+    77→
+    78→  return null;
+    79→}
+    80→
+    81→function buildHeaders(cfg: SdkConfig): Record<string, string> {
+    82→  const headers: Record<string, string> = {
+    83→    'Content-Type': 'application/json',
+    84→    Authorization: `Bearer ${cfg.apiKey}`,
+    85→    'X-Z-AI-From': 'Z',
+    86→  };
+    87→
+    88→  if (cfg.chatId) {
+    89→    headers['X-Chat-Id'] = cfg.chatId;
+    90→  }
+    91→
+    92→  if (cfg.userId) {
+    93→    headers['X-User-Id'] = cfg.userId;
+    94→  }
+    95→
+    96→  if (cfg.token) {
+    97→    headers['X-Token'] = cfg.token;
+    98→  }
+    99→
+   100→  return headers;
+   101→}
+   102→
+   103→async function postJson<T = any>(endpoint: string, body: any): Promise<T> {
+   104→  const cfg = loadSdkConfig();
+   105→
+   106→  if (!cfg) {
+   107→    throw new Error('SDK config not found. Expected .z-ai-config in ./, ~/, or /etc/.');
+   108→  }
+   109→
+   110→  const url = `${cfg.baseUrl.replace(/\/+$/, '')}${endpoint}`;
+   111→  const response = await fetch(url, {
+   112→    method: 'POST',
+   113→    headers: buildHeaders(cfg),
+   114→    body: JSON.stringify(body),
+   115→  });
+   116→
+   117→  if (!response.ok) {
+   118→    const text = await response.text().catch(() => '');
+   119→    throw new Error(`SDK request to ${endpoint} failed: ${response.status} ${response.statusText} ${text}`);
+   120→  }
+   121→
+   122→  return (await response.json()) as T;
+   123→}
+   124→
+   125→/**
+   126→ * POST that returns the raw Response (used for endpoints like /audio/tts that
+   127→ * return binary audio data instead of JSON).
+   128→ */
+   129→async function postRaw(endpoint: string, body: any): Promise<Response> {
+   130→  const cfg = loadSdkConfig();
+   131→
+   132→  if (!cfg) {
+   133→    throw new Error('SDK config not found. Expected .z-ai-config in ./, ~/, or /etc/.');
+   134→  }
+   135→
+   136→  const url = `${cfg.baseUrl.replace(/\/+$/, '')}${endpoint}`;
+   137→  const response = await fetch(url, {
+   138→    method: 'POST',
+   139→    headers: buildHeaders(cfg),
+   140→    body: JSON.stringify(body),
+   141→  });
+   142→
+   143→  if (!response.ok) {
+   144→    const text = await response.text().catch(() => '');
+   145→    throw new Error(`SDK request to ${endpoint} failed: ${response.status} ${response.statusText} ${text}`);
+   146→  }
+   147→
+   148→  return response;
+   149→}
+   150→
+   151→/**
+   152→ * Downloads an image URL and converts it to a base64 string (no data-URL
+   153→ * prefix). Used by the image-generation and image-edit tools because the raw
+   154→ * server response returns hosted URLs, not inline base64.
+   155→ */
+   156→async function downloadImageAsBase64(imageUrl: string): Promise<string> {
+   157→  const resp = await fetch(imageUrl);
+   158→
+   159→  if (!resp.ok) {
+   160→    throw new Error(`Failed to download image: ${resp.status} ${resp.statusText}`);
+   161→  }
+   162→
+   163→  const buf = Buffer.from(await resp.arrayBuffer());
+   164→  return buf.toString('base64');
+   165→}
+   166→
+   167→/**
+   168→ * Runs the agent-browser CLI with the given args and returns stdout. Used by
+   169→ * the sdk_agent_browser tool to drive a headless Chromium browser.
+   170→ */
+   171→function runAgentBrowser(args: string[], opts: { timeout?: number } = {}): Promise<string> {
+   172→  return new Promise((resolve, reject) => {
+   173→    const child = execFile(
+   174→      'agent-browser',
+   175→      args,
+   176→      { timeout: opts.timeout ?? 60_000, maxBuffer: 10 * 1024 * 1024 },
+   177→      (err, stdout, stderr) => {
+   178→        if (err) {
+   179→          reject(new Error(`agent-browser failed: ${err.message}\nstderr: ${stderr}`));
+   180→          return;
+   181→        }
+   182→
+   183→        resolve(stdout);
+   184→      },
+   185→    );
+   186→
+   187→    child.on('error', (err) => {
+   188→      reject(new Error(`agent-browser spawn failed: ${err.message}`));
+   189→    });
+   190→  });
+   191→}
+   192→
+   193→/**
+   194→ * Returns an AI-SDK ToolSet containing only the tools whose `toolKey` is in
+   195→ * `enabledToolKeys`. If the SDK config can't be loaded (e.g. outside the
+   196→ * sandbox), returns an empty set so the chat flow is unaffected.
+   197→ */
+   198→export function getSdkTools(enabledToolKeys: string[] | undefined | null): ToolSet {
+   199→  const enabled = new Set(enabledToolKeys || []);
+   200→  const tools: ToolSet = {};
+   201→
+   202→  if (enabled.size === 0) {
+   203→    return tools;
+   204→  }
+   205→
+   206→  // sdk_llm — LLM chat
+   207→  if (enabled.has('sdk_llm')) {
+   208→    tools.sdk_llm = tool({
+   209→      description:
+   210→        'Use a large language model to generate text, answer questions, or hold a conversation. Useful for second-opinion reasoning, summarization, rewriting, and other text tasks.',
+   211→      parameters: z.object({
+   212→        prompt: z.string().describe('The text prompt to send to the LLM.'),
+   213→        model: z
+   214→          .string()
+   215→          .optional()
+   216→          .describe('Optional GLM model name. Defaults to glm-4.6.'),
+   217→      }),
+   218→      execute: async ({ prompt, model }) => {
+   219→        logger.info('sdk_llm: generating text for prompt of length', prompt.length);
+   220→        const data: any = await postJson('/chat/completions', {
+   221→          model: model || 'glm-4.6',
+   222→          messages: [{ role: 'user', content: prompt }],
+   223→          stream: false,
+   224→        });
+   225→        const text = data?.choices?.[0]?.message?.content ?? '';
+   226→        return { text };
+   227→      },
+   228→    });
+   229→  }
+   230→
+   231→  // sdk_vlm — vision / image understanding
+   232→  if (enabled.has('sdk_vlm')) {
+   233→    tools.sdk_vlm = tool({
+   234→      description:
+   235→        'Analyze and describe an image using a vision language model. Pass the image as a base64 data URL. Returns a detailed text description of the image contents (OCR, objects, colors, layout).',
+   236→      parameters: z.object({
+   237→        imageDataUrl: z.string().describe('The image as a base64 data URL (e.g. data:image/png;base64,...).'),
+   238→        question: z
+   239→          .string()
+   240→          .optional()
+   241→          .describe('Optional specific question about the image.'),
+   242→      }),
+   243→      execute: async ({ imageDataUrl, question }) => {
+   244→        logger.info('sdk_vlm: analyzing image');
+   245→        const data: any = await postJson('/chat/completions/vision', {
+   246→          model: 'glm-4.6v',
+   247→          messages: [
+   248→            {
+   249→              role: 'user',
+   250→              content: [
+   251→                {
+   252→                  type: 'text',
+   253→                  text:
+   254→                    question ||
+   255→                    'Describe this image in detail: any visible text (OCR), main objects, colors, and layout.',
+   256→                },
+   257→                { type: 'image_url', image_url: { url: imageDataUrl } },
+   258→              ],
+   259→            },
+   260→          ],
+   261→          thinking: { type: 'disabled' },
+   262→        });
+   263→        const description = data?.choices?.[0]?.message?.content ?? '';
+   264→        return { description };
+   265→      },
+   266→    });
+   267→  }
+   268→
+   269→  // sdk_ocr — extract text from images (OCR) via the VLM
+   270→  if (enabled.has('sdk_ocr')) {
+   271→    tools.sdk_ocr = tool({
+   272→      description:
+   273→        'Extract all visible text from an image using optical character recognition (powered by the VLM). Pass the image as a base64 data URL. Returns the raw extracted text, preserving line breaks. Use this when the user wants to read text out of a screenshot, photo, scanned document, or any image containing text.',
+   274→      parameters: z.object({
+   275→        imageDataUrl: z.string().describe('The image as a base64 data URL (e.g. data:image/png;base64,...).'),
+   276→      }),
+   277→      execute: async ({ imageDataUrl }) => {
+   278→        logger.info('sdk_ocr: extracting text from image');
+   279→        const data: any = await postJson('/chat/completions/vision', {
+   280→          model: 'glm-4.6v',
+   281→          messages: [
+   282→            {
+   283→              role: 'user',
+   284→              content: [
+   285→                {
+   286→                  type: 'text',
+   287→                  text:
+   288→                    'Perform OCR on this image. Extract ALL visible text exactly as it appears, preserving the original line breaks and layout. Return ONLY the extracted text — no commentary, no markdown fences, no descriptions of non-text content. If there is no text, return an empty string.',
+   289→                },
+   290→                { type: 'image_url', image_url: { url: imageDataUrl } },
+   291→              ],
+   292→            },
+   293→          ],
+   294→          thinking: { type: 'disabled' },
+   295→        });
+   296→        const text = data?.choices?.[0]?.message?.content ?? '';
+   297→        return { text };
+   298→      },
+   299→    });
+   300→  }
+   301→
+   302→  // sdk_tts — text to speech
+   303→  if (enabled.has('sdk_tts')) {
+   304→    tools.sdk_tts = tool({
+   305→      description:
+   306→        'Convert text into natural-sounding speech audio. Returns a URL to the generated audio file that can be played in the browser. Use this whenever the user asks to hear text spoken aloud, generate audio, or create a voiceover.',
+   307→      parameters: z.object({
+   308→        text: z.string().describe('The text to synthesize into speech.'),
+   309→        voice: z.string().optional().describe('Optional voice name. Defaults to "tongtong".'),
+   310→      }),
+   311→      execute: async ({ text, voice }) => {
+   312→        logger.info('sdk_tts: synthesizing speech for text of length', text.length);
+   313→        const response = await postRaw('/audio/tts', {
+   314→          input: text,
+   315→          voice: voice || 'tongtong',
+   316→          response_format: 'wav',
+   317→        });
+   318→        const buf = Buffer.from(await response.arrayBuffer());
+   319→        const contentType = response.headers.get('content-type') || 'audio/wav';
+   320→        const format = contentType.includes('wav') ? 'wav' : contentType.includes('ogg') ? 'ogg' : 'pcm';
+   321→        const audioUrl = saveMediaFile(buf, format);
+   322→
+   323→        // Return a SMALL result to the LLM (not the base64 audio) so the
+   324→        // subsequent LLM request doesn't 502 due to an oversized payload.
+   325→        // The audioUrl is served by /api/media and rendered as an <audio>
+   326→        // player by the ToolInvocations component.
+   327→        return {
+   328→          success: true,
+   329→          message: `Speech generated successfully. The audio (${format.toUpperCase()}, ${buf.length} bytes) is available at the URL below and can be played in the UI.`,
+   330→          audioUrl,
+   331→          format,
+   332→          textLength: text.length,
+   333→        };
+   334→      },
+   335→    });
+   336→  }
+   337→
+   338→  // sdk_asr — speech to text
+   339→  if (enabled.has('sdk_asr')) {
+   340→    tools.sdk_asr = tool({
+   341→      description:
+   342→        'Transcribe an audio recording into text using automatic speech recognition. Pass the audio as a base64 data URL or raw base64 string. Returns the transcribed text.',
+   343→      parameters: z.object({
+   344→        audioBase64: z.string().describe('The audio as a base64 string (with or without the data:audio/...;base64, prefix).'),
+   345→        format: z.string().optional().describe('Optional audio format hint (e.g. "wav", "mp3"). Defaults to "wav".'),
+   346→      }),
+   347→      execute: async ({ audioBase64, format }) => {
+   348→        logger.info('sdk_asr: transcribing audio');
+   349→        // Strip data-URL prefix if present — the ASR endpoint wants raw base64.
+   350→        const raw = audioBase64.replace(/^data:audio\/[a-zA-Z0-9.]+;base64,/, '');
+   351→        const data: any = await postJson('/audio/asr', {
+   352→          file_base64: raw,
+   353→          format: format || 'wav',
+   354→        });
+   355→        return { transcript: data?.text ?? data?.transcript ?? '' };
+   356→      },
+   357→    });
+   358→  }
+   359→
+   360→  // sdk_image_generation — create images from text
+   361→  if (enabled.has('sdk_image_generation')) {
+   362→    tools.sdk_image_generation = tool({
+   363→      description:
+   364→        'Generate a custom image from a text description. Returns a URL to the generated image that is displayed in the UI. Use this when the user wants you to create artwork, illustrations, photos, or any visual content from a description.',
+   365→      parameters: z.object({
+   366→        prompt: z.string().describe('A detailed description of the image to generate.'),
+   367→        size: z
+   368→          .string()
+   369→          .optional()
+   370→          .describe('Optional size. Must be one of: 1024x1024, 768x1344, 864x1152, 1344x768, 1152x864, 1440x720, 720x1440. Defaults to 1024x1024.'),
+   371→      }),
+   372→      execute: async ({ prompt, size }) => {
+   373→        logger.info('sdk_image_generation: generating image for prompt:', prompt.slice(0, 80));
+   374→        const validSizes = ['1024x1024', '768x1344', '864x1152', '1344x768', '1152x864', '1440x720', '720x1440'];
+   375→        const finalSize = validSizes.includes(size || '') ? size! : '1024x1024';
+   376→        const data: any = await postJson('/images/generations', {
+   377→          prompt,
+   378→          size: finalSize,
+   379→        });
+   380→
+   381→        // Return only the hosted URL + metadata to the LLM (NOT base64).
+   382→        // Returning 167KB of base64 to the LLM causes the next chat
+   383→        // completions request to exceed the backend's size/time limit → 502.
+   384→        const items: any[] = data?.data ?? [];
+   385→        let imageUrl = '';
+   386→
+   387→        if (items.length > 0) {
+   388→          if (items[0]?.url) {
+   389→            // Download the image and serve via /api/media to avoid:
+   390→            // (a) sending 167KB base64 to the LLM (causes 502), and
+   391→            // (b) CORS issues when the browser tries to load the hosted URL
+   392→            //     directly from the Chinese CDN.
+   393→            try {
+   394→              const imgResp = await fetch(items[0].url);
+   395→
+   396→              if (imgResp.ok) {
+   397→                const imgBuf = Buffer.from(await imgResp.arrayBuffer());
+   398→                imageUrl = saveMediaFile(imgBuf, 'png');
+   399→              } else {
+   400→                imageUrl = items[0].url; // fallback to hosted URL
+   401→              }
+   402→            } catch {
+   403→              imageUrl = items[0].url; // fallback to hosted URL
+   404→            }
+   405→          } else if (items[0]?.b64_json) {
+   406→            imageUrl = `data:image/png;base64,${items[0].b64_json}`;
+   407→          }
+   408→        }
+   409→
+   410→        if (!imageUrl) {
+   411→          return { success: false, error: 'Image generation returned no image URL.' };
+   412→        }
+   413→
+   414→        return {
+   415→          success: true,
+   416→          message: `Image generated successfully. The image (${finalSize}) is displayed in the UI above. Describe it to the user based on the prompt: "${prompt}".`,
+   417→          imageUrl,
+   418→          prompt,
+   419→          size: finalSize,
+   420→        };
+   421→      },
+   422→    });
+   423→  }
+   424→
+   425→  // sdk_image_edit — edit existing images
+   426→  if (enabled.has('sdk_image_edit')) {
+   427→    tools.sdk_image_edit = tool({
+   428→      description:
+   429→        'Edit or transform an existing image based on a text prompt. Pass the source image as a base64 data URL. Returns a URL to the edited image that is displayed in the UI.',
+   430→      parameters: z.object({
+   431→        imageDataUrl: z.string().describe('The source image as a base64 data URL.'),
+   432→        prompt: z.string().describe('A description of the edit or transformation to apply.'),
+   433→        size: z
+   434→          .string()
+   435→          .optional()
+   436→          .describe('Optional size. Must be one of: 1024x1024, 768x1344, 864x1152, 1344x768, 1152x864, 1440x720, 720x1440. Defaults to 1024x1024.'),
+   437→      }),
+   438→      execute: async ({ imageDataUrl, prompt, size }) => {
+   439→        logger.info('sdk_image_edit: editing image for prompt:', prompt.slice(0, 80));
+   440→        const validSizes = ['1024x1024', '768x1344', '864x1152', '1344x768', '1152x864', '1440x720', '720x1440'];
+   441→        const finalSize = validSizes.includes(size || '') ? size! : '1024x1024';
+   442→        const data: any = await postJson('/images/generations/edit', {
+   443→          prompt,
+   444→          image: imageDataUrl,
+   445→          size: finalSize,
+   446→        });
+   447→
+   448→        const items: any[] = data?.data ?? [];
+   449→        let imageUrl = '';
+   450→
+   451→        if (items.length > 0) {
+   452→          if (items[0]?.url) {
+   453→            // Download and serve via /api/media (avoids 502 + CORS issues).
+   454→            try {
+   455→              const imgResp = await fetch(items[0].url);
+   456→
+   457→              if (imgResp.ok) {
+   458→                const imgBuf = Buffer.from(await imgResp.arrayBuffer());
+   459→                imageUrl = saveMediaFile(imgBuf, 'png');
+   460→              } else {
+   461→                imageUrl = items[0].url;
+   462→              }
+   463→            } catch {
+   464→              imageUrl = items[0].url;
+   465→            }
+   466→          } else if (items[0]?.b64_json) {
+   467→            imageUrl = `data:image/png;base64,${items[0].b64_json}`;
+   468→          }
+   469→        }
+   470→
+   471→        if (!imageUrl) {
+   472→          return { success: false, error: 'Image edit returned no image URL.' };
+   473→        }
+   474→
+   475→        return {
+   476→          success: true,
+   477→          message: `Image edited successfully. The edited image (${finalSize}) is displayed in the UI. Describe the result to the user based on the edit prompt: "${prompt}".`,
+   478→          imageUrl,
+   479→          prompt,
+   480→          size: finalSize,
+   481→        };
+   482→      },
+   483→    });
+   484→  }
+   485→
+   486→  // sdk_image_search — search the web for real images
+   487→  if (enabled.has('sdk_image_search')) {
+   488→    tools.sdk_image_search = tool({
+   489→      description:
+   490→        'Search the web for real images matching a text query. Returns a list of image URLs with short captions, and the images are displayed in the UI. Use this when the user wants to find existing photos or pictures online.',
+   491→      parameters: z.object({
+   492→        query: z.string().describe('The search query describing the images to find.'),
+   493→        count: z.number().optional().describe('Optional max number of results. Defaults to 5.'),
+   494→      }),
+   495→      execute: async ({ query, count }) => {
+   496→        logger.info('sdk_image_search: searching for:', query);
+   497→
+   498→        try {
+   499→          const data: any = await postJson('/images/search', {
+   500→            query,
+   501→            count: count || 5,
+   502→          });
+   503→          const rawResults: any[] = data?.results ?? data?.data ?? [];
+   504→
+   505→          // Return only URLs + captions (small payload) to avoid 502.
+   506→          const results = rawResults.map((r) => ({
+   507→            url: r.original_url ?? r.url ?? '',
+   508→            caption: r.caption ?? '',
+   509→            source: r.source ?? '',
+   510→            width: r.original_width ?? '',
+   511→            height: r.original_height ?? '',
+   512→          }));
+   513→
+   514→          if (results.length === 0) {
+   515→            return {
+   516→              success: true,
+   517→              message: `No images found for query "${query}". Try a different search term.`,
+   518→              results: [],
+   519→            };
+   520→          }
+   521→
+   522→          return {
+   523→            success: true,
+   524→            message: `Found ${results.length} image(s) for "${query}". The images are displayed in the UI.`,
+   525→            results,
+   526→          };
+   527→        } catch (err: any) {
+   528→          logger.error('sdk_image_search error:', err.message);
+   529→          return {
+   530→            success: false,
+   531→            error: `Image search failed: ${err.message}`,
+   532→            results: [],
+   533→          };
+   534→        }
+   535→      },
+   536→    });
+   537→  }
+   538→
+   539→  // sdk_video_generation — generate videos from text
+   540→  if (enabled.has('sdk_video_generation')) {
+   541→    tools.sdk_video_generation = tool({
+   542→      description:
+   543→        'Generate a video from a text description. Returns a URL to the generated video. Generation may take up to 90 seconds.',
+   544→      parameters: z.object({
+   545→        prompt: z.string().describe('A detailed description of the video to generate.'),
+   546→        duration: z.number().optional().describe('Optional duration in seconds.'),
+   547→      }),
+   548→      execute: async ({ prompt, duration }) => {
+   549→        logger.info('sdk_video_generation: generating video for prompt:', prompt.slice(0, 80));
+   550→        const cfg = loadSdkConfig();
+   551→
+   552→        if (!cfg) {
+   553→          throw new Error('SDK config not found.');
+   554→        }
+   555→
+   556→        const startData: any = await postJson('/video/generation', {
+   557→          model: 'doubao-video',
+   558→          prompt,
+   559→          duration: duration || 5,
+   560→        });
+   561→        const taskId = startData?.id ?? startData?.taskId ?? startData?.data?.taskId;
+   562→
+   563→        if (!taskId) {
+   564→          throw new Error('Video generation did not return a task id.');
+   565→        }
+   566→
+   567→        // Poll for completion (up to 90s)
+   568→        const baseUrl = cfg.baseUrl.replace(/\/+$/, '');
+   569→        const headers = buildHeaders(cfg);
+   570→        const deadline = Date.now() + 90_000;
+   571→
+   572→        while (Date.now() < deadline) {
+   573→          await new Promise((r) => setTimeout(r, 5000));
+   574→          const resp = await fetch(`${baseUrl}/async-result?id=${encodeURIComponent(taskId)}`, { headers });
+   575→          const data: any = await resp.json().catch(() => ({}));
+   576→
+   577→          if (data?.task_status === 'SUCCESS') {
+   578→            const videoUrl =
+   579→              data?.video_result?.[0]?.url ?? data?.video_url ?? data?.url ?? data?.video ?? '';
+   580→            return { videoUrl };
+   581→          }
+   582→
+   583→          if (data?.task_status === 'FAIL') {
+   584→            throw new Error(`Video generation failed: ${JSON.stringify(data)}`);
+   585→          }
+   586→          // otherwise (PROCESSING) keep polling
+   587→        }
+   588→
+   589→        throw new Error('Video generation timed out after 90s.');
+   590→      },
+   591→    });
+   592→  }
+   593→
+   594→  // sdk_web_search — search the web
+   595→  if (enabled.has('sdk_web_search')) {
+   596→    tools.sdk_web_search = tool({
+   597→      description:
+   598→        'Search the web for up-to-date information beyond the model knowledge cutoff. Returns a list of relevant results with titles, URLs, and snippets. Use this whenever the user asks about current events, latest versions, real-time data, or anything that requires fresh web information.',
+   599→      parameters: z.object({
+   600→        query: z.string().describe('The search query.'),
+   601→        count: z.number().optional().describe('Optional max number of results. Defaults to 5.'),
+   602→      }),
+   603→      execute: async ({ query, count }) => {
+   604→        logger.info('sdk_web_search: searching', JSON.stringify(query));
+   605→        const data: any = await postJson('/functions/invoke', {
+   606→          function_name: 'web_search',
+   607→          arguments: { query, num: count || 5 },
+   608→        });
+   609→        const results = data?.result ?? data?.results ?? data?.data ?? [];
+   610→        logger.info(`sdk_web_search: found ${Array.isArray(results) ? results.length : 0} results`);
+   611→        return { results };
+   612→      },
+   613→    });
+   614→  }
+   615→
+   616→  // sdk_web_reader — read a web page
+   617→  if (enabled.has('sdk_web_reader')) {
+   618→    tools.sdk_web_reader = tool({
+   619→      description:
+   620→        'Read and extract the clean text content of a web page given its URL. Useful for analyzing articles, blog posts, or documentation pages. Returns the page title and the main text content (HTML stripped, truncated to 8000 chars). After calling this tool, ALWAYS summarize and describe to the user what the website is about, what it contains, and its main points.',
+   621→      parameters: z.object({
+   622→        url: z.string().describe('The URL of the web page to read.'),
+   623→      }),
+   624→      execute: async ({ url }) => {
+   625→        logger.info('sdk_web_reader: reading', url);
+   626→        const data: any = await postJson('/functions/invoke', {
+   627→          function_name: 'page_reader',
+   628→          arguments: { url },
+   629→        });
+   630→        const result = data?.result ?? data ?? {};
+   631→        let title = result?.data?.title ?? result?.title ?? '';
+   632→        let content = result?.data?.html ?? result?.content ?? result?.text ?? result?.data?.content ?? '';
+   633→
+   634→        // Strip HTML tags to get clean plain text that the LLM can process.
+   635→        if (content) {
+   636→          // Remove script/style blocks entirely
+   637→          content = content.replace(/<script[\s\S]*?<\/script>/gi, '');
+   638→          content = content.replace(/<style[\s\S]*?<\/style>/gi, '');
+   639→          content = content.replace(/<nav[\s\S]*?<\/nav>/gi, '');
+   640→          content = content.replace(/<footer[\s\S]*?<\/footer>/gi, '');
+   641→          content = content.replace(/<header[\s\S]*?<\/header>/gi, '');
+   642→          // Convert block tags to newlines for readability
+   643→          content = content.replace(/<(?:p|div|br|h[1-6]|li|tr)[^>]*>/gi, '\n');
+   644→          // Strip all remaining HTML tags
+   645→          content = content.replace(/<[^>]+>/g, '');
+   646→          // Decode common HTML entities
+   647→          content = content
+   648→            .replace(/&nbsp;/g, ' ')
+   649→            .replace(/&amp;/g, '&')
+   650→            .replace(/&lt;/g, '<')
+   651→            .replace(/&gt;/g, '>')
+   652→            .replace(/&quot;/g, '"')
+   653→            .replace(/&#39;/g, "'");
+   654→          // Collapse excessive whitespace
+   655→          content = content.replace(/[ \t]+/g, ' ');
+   656→          content = content.replace(/\n{3,}/g, '\n\n');
+   657→          content = content.trim();
+   658→        }
+   659→
+   660→        // Truncate to keep the LLM context manageable.
+   661→        if (content.length > 8000) {
+   662→          content = content.slice(0, 8000) + '\n\n[... content truncated ...]';
+   663→        }
+   664→
+   665→        return {
+   666→          title,
+   667→          content,
+   668→          url,
+   669→          contentLength: content.length,
+   670→          message: `Successfully read "${title}" (${content.length} chars of text). Summarize and describe to the user what this website is about and what it contains.`,
+   671→        };
+   672→      },
+   673→    });
+   674→  }
+   675→
+   676→  // sdk_agent_browser — headless Chromium browser automation via agent-browser CLI
+   677→  if (enabled.has('sdk_agent_browser')) {
+   678→    tools.sdk_agent_browser = tool({
+   679→      description:
+   680→        'Open a URL in a real headless Chromium browser and return the fully-rendered, agent-readable text content of the page. Use this when Web Reader returns incomplete content, when a page requires JavaScript to render, or when the user explicitly asks to browse a website. Returns the page title and the readable text content.',
+   681→      parameters: z.object({
+   682→        url: z.string().describe('The URL of the web page to open and read.'),
+   683→      }),
+   684→      execute: async ({ url }) => {
+   685→        logger.info('sdk_agent_browser: opening', url);
+   686→
+   687→        try {
+   688→          // Open the URL in a fresh browser session, then read the rendered DOM.
+   689→          await runAgentBrowser(['open', url], { timeout: 30_000 });
+   690→          const content = await runAgentBrowser(['read'], { timeout: 30_000 });
+   691→          await runAgentBrowser(['close'], { timeout: 10_000 }).catch(() => {
+   692→            /* best-effort cleanup */
+   693→          });
+   694→
+   695→          // The first line of `read` output is typically "# <Title>" (markdown H1).
+   696→          let title = '';
+   697→          let body = content;
+   698→
+   699→          const lines = content.split('\n');
+   700→          const firstHeading = lines.find((l) => l.startsWith('# '));
+   701→
+   702→          if (firstHeading) {
+   703→            title = firstHeading.replace(/^#\s+/, '').trim();
+   704→          }
+   705→
+   706→          // Truncate very large pages so we don't blow the model's context window.
+   707→          if (body.length > 20000) {
+   708→            body = body.slice(0, 20000) + '\n\n[... content truncated ...]';
+   709→          }
+   710→
+   711→          return { title, content: body, url };
+   712→        } catch (err: any) {
+   713→          // Make sure we don't leave a browser process dangling.
+   714→          await runAgentBrowser(['close'], { timeout: 10_000 }).catch(() => {});
+   715→          throw err;
+   716→        }
+   717→      },
+   718→    });
+   719→  }
+   720→
+   721→  return tools;
+   722→}
+   723→
